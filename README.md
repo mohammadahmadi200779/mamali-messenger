@@ -1,161 +1,175 @@
 <div align="center">
 
-# 💬 مملی مسنجر — پیام‌رسان متن‌باز
+# 💬 Mamali Messenger — Open-Source Messaging App
 
-**یک پیام‌رسان سبک، لحظه‌ای و کاملاً متن‌باز با رابط فارسی و راست‌به‌چپ**
+**A lightweight, real-time, fully open-source messenger with a Persian RTL interface**
+
+[English](README.md) | [فارسی](README.fa.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f766e.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.13-0f766e.svg)](https://nodejs.org)
-[![No build step](https://img.shields.io/badge/build%20step-none-0f766e.svg)](#-اجرای-سریع)
-[![Tests](https://img.shields.io/badge/tests-8%20passing-0f766e.svg)](#-تست‌ها)
+[![No build step](https://img.shields.io/badge/build%20step-none-0f766e.svg)](#-quick-start)
+[![Tests](https://img.shields.io/badge/tests-8%20passing-0f766e.svg)](#-tests)
 
-<img src="docs/screenshots/chat.png" alt="نمای گفتگو در مملی مسنجر" width="820" />
+<img src="docs/screenshots/chat.png" alt="Mamali Messenger conversation view" width="820" />
 
 </div>
 
 ---
 
-## ✨ مملی مسنجر چیست؟
+## ✨ What is Mamali Messenger?
 
-**مملی مسنجر** یک پیام‌رسان کامل و خودمیزبان است: حساب کاربری بسازید، گفتگوی دونفره یا گروهی راه بیندازید و
-پیام‌ها را همان لحظه با WebSocket رد و بدل کنید. نه مرحلهٔ build دارد، نه سرویس جانبی؛ فقط یک
-پروسهٔ Node.js و یک فایل SQLite. کافی است روی هر سرور یا VPS اجرایش کنید و دامنهٔ خودتان را به آن بدهید.
+**Mamali Messenger** (مملی مسنجر) is a complete, self-hosted messenger: create an account, start a direct or
+group conversation, run broadcast channels, make voice/video calls and exchange messages in real time over
+WebSocket. There is no build step and no external service — just one Node.js process and one SQLite file.
+Run it on any server or VPS and point your domain at it.
 
-- 🚀 **بدون build** — فرانت‌اند با JavaScript خالص (ES Modules) و CSS نوشته شده؛ نه bundler لازم است نه فریم‌ورک.
-- 🗄️ **بدون سرویس جانبی** — از `node:sqlite` داخلی Node.js استفاده می‌کند؛ فقط یک فایل روی دیسک.
-- 🌙 **رابط فارسی و RTL** — با فونت وزیرمتن (میزبانی‌شده روی خود پروژه)، تم روشن و تاریک، و طراحی واکنش‌گرا برای موبایل.
-- 🔒 **امنیت از پایه** — رمزنگاری رمز عبور با scrypt، کوکی `HttpOnly`، محدودیت نرخ درخواست، CSP و اعتبارسنجی ورودی‌ها.
-- 🐳 **استقرار آسان** — `Dockerfile` و `docker-compose.yml` آماده؛ داده‌ها روی volume ماندگار می‌مانند.
+- 🚀 **No build step** — the frontend is plain JavaScript (ES Modules) and CSS; no bundler, no framework.
+- 🗄️ **No side services** — uses Node.js' built-in `node:sqlite`; a single file on disk (WAL mode).
+- 🌙 **Persian RTL interface** — Vazirmatn font (self-hosted), light & dark themes, responsive mobile layout.
+- 🔒 **Secure by default** — scrypt password hashing, `HttpOnly` session cookies, rate limiting, strict CSP, input validation, TOTP two-factor login.
+- 🐳 **Easy deployment** — `Dockerfile` + `docker-compose.yml`, GHCR image, persistent volume, non-root container with healthcheck.
+- 📱 **Installable PWA** — manifest, PNG/maskable icons and a service worker with an offline app shell.
 
-## 🖼️ تصاویر
+## 🖼️ Screenshots
 
-| گفتگوی گروهی | تم تاریک |
+| Group chat | Dark theme |
 | --- | --- |
-| <img src="docs/screenshots/group.png" alt="گفتگوی گروهی" width="420" /> | <img src="docs/screenshots/dark.png" alt="تم تاریک" width="420" /> |
+| <img src="docs/screenshots/group.png" alt="Group chat" width="420" /> | <img src="docs/screenshots/dark.png" alt="Dark theme" width="420" /> |
 
-| کانال (نمای مالک) | کانال (نمای عضو) |
+| Channel (owner view) | Channel (member view) |
 | --- | --- |
-| <img src="docs/screenshots/channel.png" alt="کانال در مملی مسنجر" width="420" /> | <img src="docs/screenshots/channel-member.png" alt="نمای عضو کانال" width="420" /> |
+| <img src="docs/screenshots/channel.png" alt="Channel in Mamali Messenger" width="420" /> | <img src="docs/screenshots/channel-member.png" alt="Channel member view" width="420" /> |
 
-| تماس تصویری | پروفایل و امنیت (عکس، سؤال امنیتی، ۲FA) |
+| Video call | Profile & security (photo, recovery questions, 2FA) |
 | --- | --- |
-| <img src="docs/screenshots/call.png" alt="تماس تصویری WebRTC" width="420" /> | <img src="docs/screenshots/settings.png" alt="تنظیمات پروفایل و امنیت" width="420" /> |
+| <img src="docs/screenshots/call.png" alt="WebRTC video call" width="420" /> | <img src="docs/screenshots/settings.png" alt="Profile and security settings" width="420" /> |
 
-| ساخت گفتگوی جدید (جستجوی کاربر) | کانال‌ها در گفتگوی جدید |
+| New chat (user search) | Channels in the new-chat dialog |
 | --- | --- |
-| <img src="docs/screenshots/new-chat.png" alt="پنجرهٔ گفتگوی جدید" width="420" /> | <img src="docs/screenshots/channels.png" alt="فهرست کانال‌ها" width="420" /> |
+| <img src="docs/screenshots/new-chat.png" alt="New chat dialog" width="420" /> | <img src="docs/screenshots/channels.png" alt="Channel discovery" width="420" /> |
 
-| موبایل (گفتگو) | موبایل (کانال) | موبایل (فهرست) |
+| Mobile (chat) | Mobile (channel) | Mobile (chat list) |
 | --- | --- | --- |
-| <img src="docs/screenshots/mobile-chat.png" alt="نمای موبایل" width="160" /> | <img src="docs/screenshots/mobile-channel.png" alt="کانال در موبایل" width="160" /> | <img src="docs/screenshots/mobile-list.png" alt="فهرست گفتگوها در موبایل" width="160" /> |
+| <img src="docs/screenshots/mobile-chat.png" alt="Mobile chat view" width="160" /> | <img src="docs/screenshots/mobile-channel.png" alt="Mobile channel view" width="160" /> | <img src="docs/screenshots/mobile-list.png" alt="Mobile chat list" width="160" /> |
 
-> در تصویر تماس، تصاویر نمونهٔ دو طرف برای نمایش در محیط تست جایگزین خروجی دوربین شده‌اند.
+> In the call screenshots, sample portrait images are used as both participants' camera feeds for the test environment.
 
 <details>
-<summary>صفحهٔ ورود</summary>
+<summary>Sign-in page</summary>
 <br />
-<img src="docs/screenshots/auth.png" alt="صفحهٔ ورود مملی مسنجر" width="820" />
+<img src="docs/screenshots/auth.png" alt="Mamali Messenger sign-in page" width="820" />
 </details>
 
-## ⚡ امکانات
+## ⚡ Features
 
-- **احراز هویت:** ثبت‌نام، ورود، خروج، نشست‌های ماندگار (پیش‌فرض ۳۰ روز) و خروج از حساب با بستن فوری اتصال‌های زنده.
-- **پروفایل:** ویرایش نام نمایشی و بیوگرافی؛ تغییرات همان لحظه برای بقیه نمایش داده می‌شود.
-- **گفتگوی دونفره:** با جستجو در کاربران؛ ایجاد گفتگوی تکراری هوشمندانه همان گفتگوی قبلی را برمی‌گرداند.
-- **گروه‌ها:** ساخت گروه با نام دلخواه و انتخاب چند عضو (تا ۵۰ نفر).
-- **پیام‌رسانی لحظه‌ای:** ارسال و دریافت بی‌درنگ با WebSocket، تأیید تحویل، و بازیابی خودکار اتصال پس از قطعی سرور یا اینترنت.
-- **نشانگر تایپ:** «در حال نوشتن…» هم در گفتگو و هم در فهرست گفتگوها.
-- **وضعیت آنلاین و آخرین بازدید:** نقطهٔ سبز آنلاین و «آخرین بازدید: …» با زمان نسبی فارسی.
-- **خوانده‌شدن پیام‌ها:** تیک تک (ارسال‌شده) و تیک دو (خوانده‌شده توسط همهٔ اعضای دیگر)، همراه با شمارندهٔ پیام‌های خوانده‌نشده در فهرست گفتگوها و عنوان تب.
-- **ویرایش و حذف پیام:** ویرایش متن (با برچسب «ویرایش‌شده») و حذف نرم؛ پیام حذف‌شده برای همه به‌صورت «این پیام حذف شد» نمایش داده می‌شود.
-- **جزئیات کاربردی:** تاریخ‌های شمسی با `Intl`، جداکنندهٔ روز (امروز/دیروز/…)، بارگذاری پیام‌های قدیمی‌تر به‌صورت صفحه‌بندی، پیش‌نویس هر گفتگو، انتخابگر ایموجی، ارسال با Enter و خط جدید با Shift+Enter.
-- **رابط:** جستجو در گفتگوها، تم روشن/تاریک (ذخیره در مرورگر)، اعلان‌های toast، پنجره‌های modal با بستن از طریق Escape، طراحی موبایل با جابه‌جایی بین فهرست و گفتگو.
-- **کانال‌ها:** کانال‌های عمومی (پخش یک‌طرفه) با نام و توضیح؛ ساخت کانال، کشف و عضویت/ترک از بخش «گفتگوی جدید ← کانال». فقط مالک/مدیران کانال پیام منتشر می‌کنند و اعضا پیام‌ها را دریافت می‌کنند.
-- **تماس صوتی و تصویری:** تماس WebRTC (نقطه‌به‌نقطه) در گفتگوهای دونفره با زنگ، پاسخ/رد، قطع میکروفون، خاموش/روشن کردن دوربین، نمایش مدت تماس و پیام‌های خطا (آفلاین، مشغول، بی‌پاسخ). برای کار در اینترنت واقعی به HTTPS و STUN نیاز است.
-- **عکس پروفایل:** بارگذاری JPEG/PNG/WebP (فشرده‌سازی خودکار در مرورگر)، حذف عکس و نمایش فوری برای همه.
-- **بازیابی رمز عبور:** تعیین حداقل دو سؤال امنیتی (تاریخ تولد، نام پدر، شهر تولد) در «پروفایل و امنیت» و بازیابی رمز از طریق دکمهٔ «رمز عبور را فراموش کرده‌اید؟» در صفحهٔ ورود.
-- **ورود دو مرحله‌ای (2FA):** پشتیبانی از برنامه‌های احراز هویت سازگار با TOTP (Google Authenticator، Aegis و…) با کد ۶ رقمی و پنجرهٔ ۳۰ ثانیه‌ای؛ فعال/غیرفعال‌سازی در تنظیمات و مرحلهٔ دوم ورود.
-- **PWA و نصب روی گوشی:** مانیفست کامل، آیکون‌های ۱۹۲/۵۱۲/ماسک‌پذیر، سرویس‌ورکر برای بارگذاری آفلاین پوستهٔ برنامه و دکمهٔ «نصب برنامه» در مرورگرهای پشتیبانی‌کننده؛ روی iOS از «افزودن به صفحهٔ اصلی» سافاری استفاده کنید.
+- **Authentication:** register, login, logout, persistent sessions (30 days by default) and instant termination of live WebSocket connections on logout.
+- **Profile:** edit display name and bio; changes are pushed to other users immediately. Upload/remove a profile photo (JPEG/PNG/WebP, auto-resized in the browser).
+- **Direct chats:** find people by name or username; duplicate chat creation smartly returns the existing conversation. Users are only listed after typing a search query.
+- **Groups:** create a named group and pick members (up to 50 people).
+- **Channels:** public one-to-many broadcast channels with a title and description; create, discover, join and leave from *New chat → Channel*. Only the owner/admin can post; members receive messages. The owner cannot leave the channel.
+- **Real-time messaging:** instant send/receive over WebSocket, delivery acknowledgement, automatic resync after server or network outages.
+- **Typing indicator:** “typing…” in the conversation and in the chat list.
+- **Online status & last seen:** green online dot and “last seen …” with Persian relative time.
+- **Read receipts:** single tick (sent) and double tick (read by all other members), unread badges in the chat list and tab title.
+- **Edit & delete messages:** edit text (marked “edited”) and soft-delete; deleted messages show “This message was deleted” to everyone.
+- **Nice details:** Persian dates via `Intl`, day separators (Today/Yesterday/…), paginated older messages, per-chat drafts, emoji picker, Enter to send and Shift+Enter for a new line.
+- **UI:** chat search, light/dark theme (saved in the browser), toast notifications, Escape-closable modals, mobile layout with list ↔ chat navigation.
+- **Voice & video calls:** WebRTC peer-to-peer calls in direct chats with ringing, accept/decline, mute microphone, camera on/off, call duration timer and error feedback (offline, busy, no answer). Requires HTTPS and STUN for real-world internet use.
+- **Password recovery:** set at least two security questions (birth date, father's name, city of birth) in *Profile & security* and reset the password via “Forgot your password?” on the sign-in page.
+- **Two-factor authentication (2FA):** TOTP-compatible with authenticator apps (Google Authenticator, Aegis, 1Password, …) using 6-digit codes and a 30-second period; enable/disable in settings and a second login step.
+- **PWA & phone install:** full web manifest, 192/512/maskable icons, a service worker for the offline app shell, and an “Install app” button where supported; on iOS use Safari's *Add to Home Screen*.
 
-## 🚀 اجرای سریع
+## 🚀 Quick start
 
-**پیش‌نیاز:** Node.js نسخهٔ **22.13 یا بالاتر** (توصیه: Node 24 LTS). چون از ماژول داخلی `node:sqlite` استفاده می‌شود، به هیچ پایگاه‌داده یا ابزار build جداگانه‌ای نیازی نیست.
+**Prerequisite:** Node.js **22.13 or newer** (Node 24 LTS recommended). Because the app uses the built-in `node:sqlite` module, no separate database or build tooling is needed.
 
 ```bash
-git clone https://github.com/<username>/mamali-messenger.git
+git clone https://github.com/mohammadahmadi200779/mamali-messenger.git
 cd mamali-messenger
 
-npm install          # نصب وابستگی‌ها (فقط express و ws)
+npm install          # install dependencies (only express and ws)
 
-npm run seed         # (اختیاری) ساخت داده‌های نمونه برای آزمایش
-npm start            # اجرا روی http://localhost:3000
+npm run seed         # (optional) create demo data for testing
+npm start            # run on http://localhost:3000
 ```
 
-برای توسعه با راه‌اندازی خودکار پس از تغییر فایل‌ها:
+For development with automatic restart on file changes:
 
 ```bash
 npm run dev
 ```
 
-### 👤 حساب‌های نمونه (فقط بعد از `npm run seed`)
+### 👤 Demo accounts (only after `npm run seed`)
 
-پاسخ سؤال‌های امنیتی همهٔ حساب‌های نمونه برای آزمایش بازیابی رمز: تاریخ تولد `1370/01/01`، نام پدر `احمد`، شهر تولد `تهران`.
+Recovery answers for all demo accounts (for testing password reset): birth date `1370/01/01`, father's name `احمد`, city of birth `تهران`.
 
-| نام کاربری | نام نمایشی | نقش در گفتگوهای نمونه |
+| Username | Display name | Role in demo data |
 | --- | --- | --- |
-| `sara` | سارا احمدی | کاربر اصلی با پیام‌های خوانده‌نشده |
-| `ali` | علی رضایی | گفتگوی دونفره با سارا |
-| `maryam` | مریم کریمی | عضو گروه «تیم پروژه» |
-| `reza` | رضا محمدی | عضو گروه «تیم پروژه» |
-| `negar` | نگار حسینی | گفتگوی دونفره با سارا |
-| `amir` | امیر توکلی | هم‌سفر در گروه «هم‌سفرها» |
+| `sara` | سارا احمدی | Main user with unread messages; owner of the demo channel |
+| `ali` | علی رضایی | Direct chat with Sara; member of “اخبار مملی” channel |
+| `maryam` | مریم کریمی | Member of “تیم پروژه” group |
+| `reza` | رضا محمدی | Member of “تیم پروژه” group |
+| `negar` | نگار حسینی | Direct chat with Sara |
+| `amir` | امیر توکلی | Fellow traveler in “هم‌سفرها” group |
 
-رمز عبور همهٔ حساب‌های نمونه: **`password123`** (با متغیر `SEED_PASSWORD` قابل تغییر است؛ `npm run seed -- --reset` پایگاه‌داده را پاک و دوباره پر می‌کند.)
+Password for all demo accounts: **`password123`** (override with the `SEED_PASSWORD` env var; `npm run seed -- --reset` wipes and re-seeds the database).
 
-> ⚠️ اگر پروژه را روی سرور عمومی منتشر می‌کنید، داده‌های نمونه را با `--reset` بعد از انتشار پاک کنید یا اصلاً `seed` را اجرا نکنید و از صفحهٔ ثبت‌نام حساب بسازید.
+> ⚠️ If you publish the app on a public server, wipe the demo data with `--reset` after the launch or skip `seed` entirely and create an account through the sign-up page.
 
-## ⚙️ پیکربندی
+## ⚙️ Configuration
 
-همهٔ تنظیمات از طریق متغیرهای محیطی (یا فایل `.env` در کنار `server.js`) خوانده می‌شوند. یک نمونه در [`.env.example`](.env.example) هست:
+All settings are read from environment variables (or a `.env` file next to `server.js`). See [`.env.example`](.env.example):
 
 ```bash
 cp .env.example .env
 ```
 
-| متغیر | پیش‌فرض | توضیح |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `PORT` | `3000` | پورت سرور HTTP و WebSocket |
-| `HOST` | `0.0.0.0` | نشانی شنود سرور |
-| `DB_PATH` | `./data/mamali.db` | مسیر فایل SQLite (پوشهٔ آن خودکار ساخته می‌شود) |
-| `SESSION_TTL_DAYS` | `30` | مدت اعتبار نشست ورود، به روز |
-| `COOKIE_SECURE` | `false` | اگر سایت را فقط با HTTPS ارائه می‌دهید `true` بگذارید تا کوکی نشست فقط روی HTTPS فرستاده شود |
-| `TRUST_PROXY` | `false` | اگر پشت پروکسی معکوس مطمئن (nginx/Caddy) هستید `true` بگذارید تا IP واقعی کاربر برای محدودیت نرخ تشخیص داده شود |
+| `PORT` | `3000` | HTTP + WebSocket server port |
+| `HOST` | `0.0.0.0` | Listen address |
+| `DB_PATH` | `./data/mamali.db` | SQLite file path (parent directory is created automatically) |
+| `SESSION_TTL_DAYS` | `30` | Login session lifetime in days |
+| `COOKIE_SECURE` | `false` | Set to `true` when serving only over HTTPS so the session cookie is sent only over HTTPS |
+| `TRUST_PROXY` | `false` | Set to `true` behind a trusted reverse proxy (nginx/Caddy) so the real client IP is used for rate limiting |
 
-## 🐳 اجرا با Docker
+## 🐳 Running with Docker
 
 ```bash
 docker compose up -d --build
 ```
 
-- برنامه روی پورت `3000` (قابل تغییر با `HOST_PORT`) بالا می‌آید و داده‌ها در volume نام‌دار `mamali-data` روی مسیر `/app/data/mamali.db` ذخیره می‌شوند.
-- برای ساخت داده‌های نمونه داخل کانتینر:
+- The app listens on port `3000` (change with `HOST_PORT`) and stores data in the named volume `mamali-data` at `/app/data/mamali.db`.
+- To create demo data inside the container:
 
   ```bash
   docker compose exec mamali npm run seed
   ```
 
-- برای پشتیبان‌گیری کافی است فایل پایگاه‌داده را کپی کنید:
+- To back up, simply copy the database file:
 
   ```bash
   docker compose cp mamali:/app/data/mamali.db ./mamali-backup-$(date +%F).db
   ```
 
-- برای HTTPS، کانتینر را پشت یک پروکسی معکوس بگذارید و `COOKIE_SECURE=true` و `TRUST_PROXY=true` را تنظیم کنید (مثلاً در `.env` کنار `docker-compose.yml`).
-- کانتینر با کاربر غیر‌root (`node`) اجرا می‌شود و `HEALTHCHECK` دارد.
+- For HTTPS, put the container behind a reverse proxy and set `COOKIE_SECURE=true` and `TRUST_PROXY=true` (e.g. in `.env` next to `docker-compose.yml`).
+- The container runs as a non-root user (`node`) and has a `HEALTHCHECK`.
 
-## 🌐 استقرار روی سرور (بدون Docker)
+**Prebuilt image (GHCR):**
 
-روی یک VPS با Node.js 22.13+ (مثلاً نصب Node 24 از NodeSource) پروژه را کلون کنید، `npm ci --omit=dev` بزنید و آن را به‌صورت سرویس systemd اجرا کنید:
+```bash
+docker pull ghcr.io/mohammadahmadi200779/mamali-messenger:latest
+docker run -d --name mamali -p 3000:3000 -v mamali-data:/app/data \
+  --restart unless-stopped ghcr.io/mohammadahmadi200779/mamali-messenger:latest
+docker exec mamali npm run seed   # optional demo data
+```
+
+If port `3000` is already in use on your machine, map another host port (e.g. `-p 3210:3000`) and open `http://localhost:3210`. If the GHCR package is private, make it public in the package settings or use `docker compose up -d --build` instead.
+
+## 🌐 Deploying on a server (without Docker)
+
+On a VPS with Node.js 22.13+ (e.g. Node 24 from NodeSource), clone the project, run `npm ci --omit=dev` and run it as a systemd service:
 
 ```ini
 # /etc/systemd/system/mamali.service
@@ -184,7 +198,7 @@ WantedBy=multi-user.target
 sudo systemctl daemon-reload && sudo systemctl enable --now mamali
 ```
 
-سپس یک پروکسی معکوس با HTTPS (مثلاً **Caddy** که گواهی را خودکار می‌گیرد) جلوی آن بگذارید:
+Then put an HTTPS reverse proxy in front of it — **Caddy** obtains certificates automatically:
 
 ```caddy
 chat.example.com {
@@ -192,14 +206,14 @@ chat.example.com {
 }
 ```
 
-یا با **nginx** (توجه کنید که برای WebSocket باید هدرهای `Upgrade` و `Connection` را عبور دهید):
+Or **nginx** (make sure to forward the `Upgrade` and `Connection` headers for WebSocket):
 
 ```nginx
 server {
     listen 443 ssl http2;
     server_name chat.example.com;
 
-    # ssl_certificate ... (مثلاً با certbot)
+    # ssl_certificate ... (e.g. with certbot)
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -214,99 +228,121 @@ server {
 }
 ```
 
-> 💡 چون تماس صوتی/تصویری یا فایل سنگینی در کار نیست، یک پروسهٔ Node.js برای صدها کاربر هم‌زمان کافی است؛ ولی وضعیت آنلاین و محدودیت نرخ در حافظهٔ همان پروسه نگه داشته می‌شوند، پس برنامه برای اجرای چندنمونه‌ای (scale افقی) بدون Redis/صف پیام طراحی نشده است.
+> 💡 A single Node.js process comfortably handles hundreds of concurrent users. However, online presence, rate limits and active calls live in that process's memory, so scaling horizontally requires a shared layer (e.g. Redis) — see the roadmap. Calls are peer-to-peer and use public STUN servers; for strict NATs you will need a TURN server.
 
-## 🧱 معماری و ساختار پروژه
+## 🧱 Architecture & project structure
 
 ```
 mamali-messenger/
-├── server.js              # نقطهٔ شروع: خواندن .env، اجرا روی PORT و خاموشی نرم
+├── server.js              # Entry point: loads .env, listens on PORT, graceful shutdown
 ├── src/
-│   ├── app.js             # برنامهٔ Express + WebSocket (REST API، رویدادها، امنیت، محدودیت نرخ)
-│   ├── db.js              # schema و کوئری‌های SQLite (openDatabase / createStore)
-│   └── auth.js            # هش scrypt، توکن نشست، توابع کوکی
-├── public/                # فرانت‌اند استاتیک (بدون build)
-│   ├── index.html         # ساختار صفحه (ورود + اپ)
-│   ├── css/styles.css     # استایل‌ها، تم تاریک، واکنش‌گرایی
+│   ├── app.js             # Express + WebSocket app (REST API, WS events, calls signalling, security, rate limits)
+│   ├── db.js              # SQLite schema, migrations and queries (openDatabase / createStore)
+│   ├── auth.js            # scrypt hashing, session tokens, cookie helpers
+│   └── totp.js            # RFC 6238 TOTP helpers for two-factor login
+├── public/                # Static frontend (no build step)
+│   ├── index.html         # Page structure (auth + app)
+│   ├── css/styles.css     # Styles, dark theme, responsive layout, call overlay, settings
 │   ├── js/
-│   │   ├── ui.js          # ابزارهای مشترک: DOM builder، آیکون‌ها، آواتار، قالب‌بندی فارسی، modal، toast، API، تم
-│   │   ├── app.js         # منطق اصلی: وضعیت، WebSocket، فهرست گفتگوها، پیام‌ها، ویرایش، تایپ، ایموجی
-│   │   └── modals.js      # پنجره‌های «گفتگوی جدید» و «پروفایل من»
-│   ├── fonts/             # فونت وزیرمتن (self-hosted)
-│   ├── favicon.svg
-│   └── manifest.webmanifest
-├── scripts/seed.js        # ساخت داده‌های نمونه
-├── test/api.test.js       # تست‌های یکپارچهٔ API و WebSocket با node:test
+│   │   ├── ui.js          # Shared helpers: DOM builder, icons, avatars, Persian formatting, modals, toasts, API, theme
+│   │   ├── app.js         # Main logic: state, WebSocket, chat list, messages, editing, typing, emoji, channels
+│   │   ├── modals.js      # “New chat” (direct/group/channel), profile & security, password recovery dialogs
+│   │   └── calls.js       # WebRTC voice/video call manager (overlay, media, signalling)
+│   ├── icons/             # PNG app icons (192/512/maskable/apple-touch)
+│   ├── sw.js              # Service worker (network-first, offline app-shell fallback)
+│   ├── manifest.webmanifest
+│   ├── fonts/             # Vazirmatn font (self-hosted)
+│   └── favicon.svg
+├── scripts/seed.js        # Demo data generator
+├── test/api.test.js       # API + WebSocket integration tests with node:test
+├── docs/screenshots/      # Screenshots used in the READMEs
+├── ROADMAP.md             # Known limitations & future plans (Persian)
+├── README.md              # English (default)
+├── README.fa.md           # Persian
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example
 └── LICENSE (MIT)
 ```
 
-### جریان داده
+### Data flow
 
-- مرورگر برای ورود/ثبت‌نام، فهرست گفتگوها، تاریخچهٔ پیام‌ها و پروفایل از **REST API** استفاده می‌کند
-  (نشست با کوکی `mamali_sid`، `HttpOnly` + `SameSite=Lax`).
-- ارسال/ویرایش/حذف پیام، تایپ، خوانده‌شدن و وضعیت آنلاین از طریق **WebSocket** در مسیر `/ws` انجام می‌شود
-  (احراز هویت با همان کوکی و بررسی هم‌مبدأ بودن `Origin`).
-- پایگاه‌داده SQLite با حالت WAL اجرا می‌شود و همهٔ نوشتن‌ها در تراکنش‌های کوتاه انجام می‌گیرند.
+- The browser uses the **REST API** for auth, chat lists, message history, profile/settings, avatar upload, 2FA and password recovery
+  (session cookie `mamali_sid`, `HttpOnly` + `SameSite=Lax`).
+- Sending/editing/deleting messages, typing, read receipts, presence and **call signalling** go through the **WebSocket** at `/ws`
+  (authenticated with the same cookie and an `Origin` check).
+- SQLite runs in WAL mode and all writes happen in short transactions. Incoming request bodies are size-limited.
 
-#### رویدادهای WebSocket
+#### WebSocket events
 
-| از کلاینت → سرور | از سرور → کلاینت |
+| Client → Server | Server → Client |
 | --- | --- |
-| `message:send` (`chatId`, `body`, `clientId`) | `hello` (کاربر + فهرست آنلاین‌ها) |
+| `message:send` (`chatId`, `body`, `clientId`) | `hello` (user + online list) |
 | `message:edit` (`chatId`, `messageId`, `body`) | `message:new` / `message:updated` |
 | `message:delete` (`chatId`, `messageId`) | `typing` (`chatId`, `userId`, `isTyping`) |
 | `typing` (`chatId`, `isTyping`) | `read` (`chatId`, `userId`, `messageId`) |
 | `read` (`chatId`, `messageId`) | `presence` (`userId`, `online`, `lastSeenAt`) |
-| `ping` | `chat:new` ، `user:updated` ، `error` ، `pong` |
+| `ping` | `chat:new`, `chat:left`, `user:updated`, `error`, `pong` |
+| `call:invite` (`callId`, `chatId`, `video`) | `call:ringing` |
+| `call:accept` / `call:decline` (`callId`) | `call:incoming` (`callId`, `chatId`, `video`, `from`) |
+| `call:signal` (`callId`, `signal`) | `call:accepted`, `call:declined`, `call:busy`, `call:stop-ringing` |
+| `call:end` (`callId`, `reason`) | `call:signal`, `call:ended`, `call:error` |
 
-#### مسیرهای REST
+#### REST endpoints
 
-| متد و مسیر | کار |
+| Method & path | Purpose |
 | --- | --- |
-| `POST /api/auth/register` · `login` · `logout` | ثبت‌نام، ورود، خروج |
-| `GET /api/me` · `PATCH /api/me` | خواندن و ویرایش پروفایل |
-| `GET /api/users?q=` | جستجوی کاربران (به‌جز خودتان) |
-| `GET /api/chats` | فهرست گفتگوها با اعضا، آخرین پیام و تعداد خوانده‌نشده |
-| `POST /api/chats/direct` · `POST /api/chats/group` | ساخت گفتگوی دونفره یا گروه |
-| `GET /api/chats/:id/messages?before=&limit=` | تاریخچهٔ صفحه‌بندی‌شده (حداکثر ۱۰۰ پیام در هر صفحه) |
+| `POST /api/auth/register` · `login` · `logout` | Register, log in (with optional TOTP `code`), log out |
+| `POST /api/auth/reset/questions` · `POST /api/auth/reset` | Password recovery via security questions |
+| `GET /api/me` · `PATCH /api/me` | Read/update profile (name, bio, security answers) |
+| `POST /api/me/avatar` · `DELETE /api/me/avatar` | Upload (raw image body) or remove profile photo |
+| `POST /api/me/2fa/setup` · `enable` · `disable` | Set up, enable or disable TOTP two-factor login |
+| `GET /api/users?q=` | Search users (excluding yourself) |
+| `GET /api/chats` | Chat list with members, roles, last message and unread count |
+| `POST /api/chats/direct` · `POST /api/chats/group` · `POST /api/chats/channel` | Create a direct chat, group or channel |
+| `GET /api/channels?q=` · `POST /api/channels/:id/join` · `leave` | Discover, join and leave public channels |
+| `GET /api/chats/:id/messages?before=&limit=` | Paginated history (up to 100 messages per page) |
 
-## 🧪 تست‌ها
+## 🧪 Tests
 
 ```bash
 npm test
 ```
 
-تست‌ها با `node:test` و روی پایگاه‌دادهٔ درون‌حافظه‌ای (`:memory:`) اجرا می‌شوند و شامل این مواردند:
-ثبت‌نام/ورود/خروج و مدیریت نشست، جستجوی کاربران و گفتگوی دونفره، تحویل لحظه‌ای پیام و شمارنده‌های
-خوانده‌نشده، نشانگر تایپ، رسید خوانده‌شدن، صفحه‌بندی/ویرایش/حذف پیام، گروه‌ها و به‌روزرسانی زندهٔ پروفایل،
-احراز هویت WebSocket و بررسی Origin، قطع اتصال پس از خروج، و محدودیت نرخ ارسال پیام.
+Tests run with `node:test` against an in-memory database (`:memory:`) and cover:
+register/login/logout and session handling, user search and direct chats, real-time message delivery and unread counts,
+typing indicator, read receipts, message pagination/editing/deleting, groups and live profile updates,
+WebSocket authentication and Origin check, disconnect on logout, and message rate limiting.
 
-## 🔐 امنیت
+Additional feature tests (channels, calls signalling, 2FA, password recovery, avatar upload, PWA assets) were verified with standalone API and browser (Playwright) test scripts during development; moving them into `test/` is on the roadmap.
 
-- رمز عبورها با **scrypt** و salt تصادفی هش می‌شوند (هرگز ذخیره یا برگردانده نمی‌شوند).
-- توکن نشست تصادفی ۲۵۶ بیتی است و فقط هش SHA-256 آن در پایگاه‌داده ذخیره می‌شود.
-- کوکی نشست `HttpOnly`، `SameSite=Lax` و در حالت HTTPS (`COOKIE_SECURE=true`) با پرچم `Secure` است.
-- سربرگ‌های امنیتی شامل `Content-Security-Policy` سخت‌گیرانه (بدون اسکریپت خارجی/درون‌خطی)،
-  `X-Frame-Options: DENY`، `X-Content-Type-Options: nosniff` و `Referrer-Policy` ارسال می‌شوند.
-- ورودی‌ها اعتبارسنجی می‌شوند: نام کاربری `[a-z0-9_]{3,20}`، پیام حداکثر ۴۰۰۰ کاراکتر، محدودیت اندازهٔ بدنهٔ درخواست (۳۲KB) و پیام WebSocket (۱۶KB).
-- محدودیت نرخ: حداکثر ۴۰ درخواست احراز هویت در ۱۰ دقیقه برای هر IP، و حداکثر ۲۵ پیام در ۱۰ ثانیه برای هر کاربر.
-- فرانت‌اند داده‌های کاربران را فقط با `textContent` در DOM درج می‌کند (بدون `innerHTML` برای محتوای کاربر).
-- حذف پیام «نرم» است تا شمارهٔ پیام‌ها و تیک‌های خوانده‌شدن به هم نریزد؛ متن پیام حذف‌شده از پاسخ API و WebSocket حذف می‌شود.
-- **نکته برای استقرار:** برنامه خودش گواهی HTTPS نمی‌گیرد؛ برای محیط عمومی حتماً آن را پشت پروکسی معکوس با TLS بگذارید.
+## 🔐 Security
 
-## 🗺️ نقشهٔ راه (Roadmap)
+- Passwords are hashed with **scrypt** and a random salt (never stored or returned in plain text).
+- Session tokens are 256-bit random values; only their SHA-256 hash is stored in the database.
+- The session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` when HTTPS is enabled (`COOKIE_SECURE=true`).
+- Security headers include a strict `Content-Security-Policy` (no external or inline scripts; camera/microphone allowed only for same-origin),
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy`.
+- Inputs are validated: username `[a-z0-9_]{3,20}`, messages up to 4000 characters, request body limit (32KB) and WebSocket message limit (16KB).
+- Rate limits: at most 40 auth requests per 10 minutes per IP, and 25 messages per 10 seconds per user.
+- **2FA:** TOTP (RFC 6238) secrets are verified with a ±1 step window; login returns `two_factor_required` until a valid code is supplied.
+- **Security answers** are normalized (Persian/Arabic digits and letters, spacing, case) and hashed with scrypt before storage.
+- **Avatar uploads** are validated by magic bytes (JPEG/PNG/WebP), capped at 512KB on the server and resized to 256px in the browser.
+- Channel posting is enforced server-side (WebSocket `message:send` rejects non-owner/admin members with `forbidden`).
+- The frontend inserts user data into the DOM using `textContent` only (no `innerHTML` for user content).
+- Message deletion is “soft” so message IDs and read ticks stay consistent; deleted text is stripped from API and WebSocket payloads.
+- **Deployment note:** the app does not terminate TLS itself; always put it behind an HTTPS reverse proxy in production. Camera/microphone access (calls) requires a secure context (`https://` or `localhost`).
 
-محدودیت‌های شناخته‌شدهٔ نسخهٔ فعلی و قابلیت‌های پیشنهادی برای آیندهٔ پروژه در فایل جداگانه‌ای نگهداری می‌شود:
-👉 **[ROADMAP.md](ROADMAP.md)** — از TURN و تماس گروهی و Web Push تا کدهای پشتیبان 2FA، ارسال فایل، E2EE و پنل مدیریت.
+## 🗺️ Roadmap
 
-## 🤝 مشارکت
+Known limitations of the current release and planned features live in a separate file:
+👉 **[ROADMAP.md](ROADMAP.md)** *(in Persian)* — from TURN, group calls and Web Push to 2FA backup codes, file sharing, E2EE and an admin panel.
 
-ایده، گزارش باگ و Pull Request پذیرفته می‌شود! لطفاً قبل از ارسال تغییرات، `npm test` را اجرا کنید و
-سبک کدنویسی موجود (ESM، بدون وابستگی اضافه، متن‌های فارسی با پیام‌های خطای روشن) را حفظ کنید.
+## 🤝 Contributing
 
-## 📄 مجوز
+Ideas, bug reports and pull requests are welcome! Please run `npm test` before submitting changes and follow the
+existing code style (ESM, no extra dependencies, clear error messages). If you pick an item from the roadmap, open an issue first so we can coordinate.
 
-این پروژه تحت مجوز [MIT](LICENSE) منتشر شده است — آزادانه استفاده، تغییر و توزیع کنید.
+## 📄 License
+
+This project is released under the [MIT](LICENSE) license — free to use, modify and distribute.
