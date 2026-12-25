@@ -266,14 +266,5 @@
     <div style="padding:24px;text-align:center;font-family:Tahoma,sans-serif">برای استفاده از مملی مسنجر، جاوااسکریپت مرورگر خود را فعال کنید.</div>
   </noscript>
   <script type="module" src="/js/app.js"></script>
-  <script>
-    // The app is an ES module; if it fails to load the auth view stays hidden, so reveal a hint.
-    window.addEventListener('error', function (e) {
-      if (e && e.target && e.target.tagName === 'SCRIPT') {
-        var a = document.getElementById('auth-view');
-        if (a) a.classList.remove('hidden');
-      }
-    }, true);
-  </script>
 </body>
 </html>

@@ -214,6 +214,25 @@ seedChat({
   ],
 });
 
+// 8) کانال نمونه «اخبار مملی»
+const channel = store.createChannel({
+  title: 'اخبار مملی',
+  description: 'اطلاعیه‌ها و تازه‌های مملی مسنجر',
+  createdBy: ids.sara,
+  createdAt: now - 3 * DAY,
+});
+for (const uname of ['ali', 'maryam', 'reza', 'negar']) {
+  store.addMember(channel.id, ids[uname], now - 2 * DAY, 'member');
+}
+const channelMessages = [
+  ['sara', 'به کانال رسمی مملی مسنجر خوش آمدید! 📣', 3 * DAY - 20 * MIN],
+  ['sara', 'تماس صوتی و تصویری، کانال‌ها، ورود دو مرحله‌ای و نصب روی گوشی اضافه شدند.', 3 * DAY - 10 * MIN],
+];
+for (const [author, body, age] of channelMessages) {
+  store.createMessage({ chatId: channel.id, senderId: ids[author], body, createdAt: now - age });
+}
+setLastRead.run(0, channel.id, ids.sara);
+
 console.log('✔ داده‌های نمونه با موفقیت ساخته شدند.');
 console.log('  کاربران نمونه: ' + people.map((p) => p.username).join('، '));
 console.log(`  رمز عبور همه: ${PASSWORD}`);

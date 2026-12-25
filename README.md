@@ -33,9 +33,23 @@
 | --- | --- |
 | <img src="docs/screenshots/group.png" alt="گفتگوی گروهی" width="420" /> | <img src="docs/screenshots/dark.png" alt="تم تاریک" width="420" /> |
 
-| ساخت گفتگوی جدید | موبایل |
+| کانال (نمای مالک) | کانال (نمای عضو) |
 | --- | --- |
-| <img src="docs/screenshots/new-chat.png" alt="پنجرهٔ گفتگوی جدید" width="420" /> | <img src="docs/screenshots/mobile-chat.png" alt="نمای موبایل" width="160" /> <img src="docs/screenshots/mobile-list.png" alt="فهرست گفتگوها در موبایل" width="160" /> |
+| <img src="docs/screenshots/channel.png" alt="کانال در مملی مسنجر" width="420" /> | <img src="docs/screenshots/channel-member.png" alt="نمای عضو کانال" width="420" /> |
+
+| تماس تصویری | پروفایل و امنیت (عکس، سؤال امنیتی، ۲FA) |
+| --- | --- |
+| <img src="docs/screenshots/call.png" alt="تماس تصویری WebRTC" width="420" /> | <img src="docs/screenshots/settings.png" alt="تنظیمات پروفایل و امنیت" width="420" /> |
+
+| ساخت گفتگوی جدید (جستجوی کاربر) | کانال‌ها در گفتگوی جدید |
+| --- | --- |
+| <img src="docs/screenshots/new-chat.png" alt="پنجرهٔ گفتگوی جدید" width="420" /> | <img src="docs/screenshots/channels.png" alt="فهرست کانال‌ها" width="420" /> |
+
+| موبایل (گفتگو) | موبایل (کانال) | موبایل (فهرست) |
+| --- | --- | --- |
+| <img src="docs/screenshots/mobile-chat.png" alt="نمای موبایل" width="160" /> | <img src="docs/screenshots/mobile-channel.png" alt="کانال در موبایل" width="160" /> | <img src="docs/screenshots/mobile-list.png" alt="فهرست گفتگوها در موبایل" width="160" /> |
+
+> تصویر تماس با دوربین آزمایشی مرورگر (fake device) گرفته شده است.
 
 <details>
 <summary>صفحهٔ ورود</summary>
