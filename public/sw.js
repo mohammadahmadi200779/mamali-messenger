@@ -1,5 +1,5 @@
 /* Mamali Messenger — service worker: offline app shell (never caches API/WS) */
-const CACHE = 'mamali-shell-v2';
+const CACHE = 'mamali-shell-v3';
 const SHELL = [
   '/',
   '/index.html',
@@ -55,18 +55,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first so app updates (JS/CSS/fonts) arrive immediately when online;
+  // the cache is only a fallback for offline / flaky connections.
   event.respondWith(
-    caches.match(request).then((hit) => {
-      if (hit) return hit;
-      return fetch(request)
-        .then((res) => {
-          if (res && res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => hit || Response.error());
-    })
+    fetch(request)
+      .then((res) => {
+        if (res && res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(request).then((hit) => hit || Response.error()))
   );
 });

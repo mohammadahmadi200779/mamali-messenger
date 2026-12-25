@@ -49,7 +49,7 @@
 | --- | --- | --- |
 | <img src="docs/screenshots/mobile-chat.png" alt="نمای موبایل" width="160" /> | <img src="docs/screenshots/mobile-channel.png" alt="کانال در موبایل" width="160" /> | <img src="docs/screenshots/mobile-list.png" alt="فهرست گفتگوها در موبایل" width="160" /> |
 
-> تصویر تماس با دوربین آزمایشی مرورگر (fake device) گرفته شده است.
+> در تصویر تماس، تصاویر نمونهٔ دو طرف برای نمایش در محیط تست جایگزین خروجی دوربین شده‌اند.
 
 <details>
 <summary>صفحهٔ ورود</summary>

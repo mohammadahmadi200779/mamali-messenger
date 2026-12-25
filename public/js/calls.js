@@ -73,6 +73,8 @@ export function createCallManager({ root, getMe, getChat, isOnline, sendWS }) {
     btnHang.classList.toggle('hidden', incoming);
     btnMic.classList.toggle('hidden', !hasMedia);
     btnCam.classList.toggle('hidden', !hasMedia || !call.video);
+    // Never show an empty local preview before the camera stream is ready.
+    localVideo.classList.toggle('hidden', !hasMedia || !call.video);
     btnMic.innerHTML = call.micOn ? ICONS.mic : ICONS.micOff;
     btnCam.innerHTML = call.camOn ? ICONS.video : ICONS.videoOff;
     btnMic.classList.toggle('off', !call.micOn);
