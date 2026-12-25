@@ -1,0 +1,31 @@
+{
+  "name": "mamali-messenger",
+  "version": "1.0.0",
+  "description": "مملی مسنجر — پیام‌رسان متن‌باز، سبک و لحظه‌ای (Mamali Messenger, open-source realtime messenger)",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node scripts/seed.js",
+    "test": "node --test test/"
+  },
+  "keywords": [
+    "messenger",
+    "chat",
+    "realtime",
+    "websocket",
+    "open-source",
+    "persian",
+    "rtl",
+    "sqlite"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0",
+    "ws": "^8.23.4"
+  }
+}

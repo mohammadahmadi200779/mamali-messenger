@@ -1,0 +1,35 @@
+services:
+  mamali:
+    build: .
+    image: mamali-messenger:latest
+    container_name: mamali-messenger
+    restart: unless-stopped
+    ports:
+      # Change the left side (e.g. 8080:3000) or put a reverse proxy in front.
+      - "${HOST_PORT:-3000}:3000"
+    environment:
+      PORT: 3000
+      HOST: 0.0.0.0
+      DB_PATH: /app/data/mamali.db
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      # Set to "true" once you serve the app over HTTPS (very recommended).
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Set to "true" when a trusted reverse proxy (nginx, Caddy, ...) is in front.
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    volumes:
+      - mamali-data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  mamali-data:

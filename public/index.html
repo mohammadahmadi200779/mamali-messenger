@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>مملی مسنجر | پیام‌رسان متن‌باز</title>
+  <meta name="description" content="مملی مسنجر — پیام‌رسان متن‌باز، سبک و لحظه‌ای؛ گفتگوی دونفره و گروهی، وضعیت آنلاین و ویرایش پیام.">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preload" href="/fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <!-- ============================== AUTH VIEW ============================== -->
+  <section id="auth-view" class="auth hidden" aria-label="ورود یا ثبت‌نام">
+    <div class="auth-bg" aria-hidden="true">
+      <span class="orb orb-1"></span>
+      <span class="orb orb-2"></span>
+      <span class="orb orb-3"></span>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-hero">
+        <div class="brand brand-light">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22">
+              <path d="M12 2.5C6.75 2.5 2.5 6.3 2.5 11c0 2.05.77 3.94 2.05 5.42L3.4 21.2c-.1.42.3.78.7.62l4.66-1.82c1.02.34 2.11.52 3.24.52 5.25 0 9.5-3.8 9.5-8.5S17.25 2.5 12 2.5Z" fill="currentColor"/>
+              <circle cx="8.2" cy="11" r="1.35" fill="var(--mark-dot, #0f766e)"/>
+              <circle cx="12" cy="11" r="1.35" fill="var(--mark-dot, #0f766e)"/>
+              <circle cx="15.8" cy="11" r="1.35" fill="var(--mark-dot, #0f766e)"/>
+            </svg>
+          </span>
+          <span class="brand-name">مملی مسنجر</span>
+        </div>
+
+        <h1>گفتگو، ساده و امن؛<br>در لحظه.</h1>
+        <p class="hero-sub">مملی مسنجر یک پیام‌رسان متن‌باز و سبک است؛ بدون تبلیغات، بدون ردیابی و با تمرکز روی سرعت و سادگی.</p>
+
+        <ul class="hero-features">
+          <li>
+            <span class="feat-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/></svg>
+            </span>
+            <span class="feat-text"><strong>چت لحظه‌ای</strong><small>پیام‌ها با WebSocket بدون تأخیر می‌رسند.</small></span>
+          </li>
+          <li>
+            <span class="feat-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <span class="feat-text"><strong>گفتگوی دونفره و گروهی</strong><small>با هم‌تیمی‌ها و دوستانتان گروه بسازید.</small></span>
+          </li>
+          <li>
+            <span class="feat-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <span class="feat-text"><strong>متن‌باز و خودمیزبان</strong><small>کد را روی سرور خودتان اجرا کنید؛ داده‌ها مال خودتان است.</small></span>
+          </li>
+        </ul>
+
+        <div class="hero-chat" aria-hidden="true">
+          <div class="hc-bubble hc-other">سلام! پروژه آماده شد 🎉</div>
+          <div class="hc-bubble hc-own">عالی! همین حالا می‌بینمش <span class="hc-ticks">✓✓</span></div>
+          <div class="hc-typing"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+
+      <div class="auth-panel">
+        <div class="auth-tabs" role="tablist" aria-label="ورود یا ثبت‌نام">
+          <button type="button" class="auth-tab active" id="tab-login" data-auth-tab="login" role="tab" aria-selected="true">ورود</button>
+          <button type="button" class="auth-tab" id="tab-register" data-auth-tab="register" role="tab" aria-selected="false">ثبت‌نام</button>
+        </div>
+
+        <div class="auth-heading">
+          <h2 id="auth-title">خوش آمدید 👋</h2>
+          <p id="auth-desc">برای ادامه وارد حساب کاربری‌تان شوید.</p>
+        </div>
+
+        <form id="auth-form" novalidate>
+          <div class="field hidden" id="field-display-name">
+            <label for="auth-display-name">نام نمایشی</label>
+            <div class="input-wrap">
+              <svg class="input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <input id="auth-display-name" name="displayName" type="text" maxlength="40" placeholder="مثلاً سارا احمدی" autocomplete="name">
+            </div>
+          </div>
+          <div class="field">
+            <label for="auth-username">نام کاربری</label>
+            <div class="input-wrap">
+              <svg class="input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>
+              <input id="auth-username" name="username" type="text" maxlength="20" placeholder="sara_ahmadi" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+            </div>
+          </div>
+          <div class="field">
+            <label for="auth-password">رمز عبور</label>
+            <div class="input-wrap">
+              <svg class="input-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              <input id="auth-password" name="password" type="password" maxlength="128" placeholder="حداقل ۶ کاراکتر" autocomplete="current-password">
+            </div>
+          </div>
+
+          <div id="auth-error" class="form-error hidden" role="alert"></div>
+
+          <button type="submit" class="btn btn-primary btn-block btn-lg" id="auth-submit">ورود به مملی مسنجر</button>
+        </form>
+
+        <p class="auth-foot">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+          مملی مسنجر • متن‌باز با مجوز MIT • داده‌های شما روی همین سرور می‌ماند
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== APP VIEW ============================== -->
+  <section id="app-view" class="app hidden" aria-label="پیام‌رسان پیام">
+    <aside class="sidebar">
+      <header class="sidebar-head">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22">
+              <path d="M12 2.5C6.75 2.5 2.5 6.3 2.5 11c0 2.05.77 3.94 2.05 5.42L3.4 21.2c-.1.42.3.78.7.62l4.66-1.82c1.02.34 2.11.52 3.24.52 5.25 0 9.5-3.8 9.5-8.5S17.25 2.5 12 2.5Z" fill="currentColor"/>
+              <circle cx="8.2" cy="11" r="1.35" fill="var(--mark-dot, #0f766e)"/>
+              <circle cx="12" cy="11" r="1.35" fill="var(--mark-dot, #0f766e)"/>
+              <circle cx="15.8" cy="11" r="1.35" fill="var(--mark-dot, #0f766e)"/>
+            </svg>
+          </span>
+          <span class="brand-name">مملی مسنجر</span>
+        </div>
+        <div class="head-actions">
+          <button type="button" id="btn-new-chat" class="icon-btn primary-soft" title="گفتگوی جدید" aria-label="گفتگوی جدید">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" id="btn-theme" class="icon-btn" title="تغییر پوسته" aria-label="تغییر پوسته روشن و تیره"></button>
+        </div>
+      </header>
+
+      <button type="button" id="me-bar" class="me-bar" title="ویرایش پروفایل">
+        <span id="me-avatar" class="avatar avatar-md"></span>
+        <span class="me-info">
+          <strong id="me-name"></strong>
+          <small id="me-username"></small>
+        </span>
+        <span class="me-edit">ویرایش</span>
+      </button>
+
+      <div class="search-box">
+        <svg class="search-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input id="chat-search" type="search" placeholder="جستجو در گفتگوها" autocomplete="off" aria-label="جستجو در گفتگوها">
+      </div>
+
+      <nav id="chat-list" class="chat-list" aria-label="گفتگوها"></nav>
+    </aside>
+
+    <main class="chat-pane" id="chat-pane">
+      <div id="empty-state" class="empty-state">
+        <svg class="empty-art" viewBox="0 0 220 160" width="220" height="160" aria-hidden="true">
+          <defs>
+            <linearGradient id="empty-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#0f766e"/>
+              <stop offset="1" stop-color="#2dd4bf"/>
+            </linearGradient>
+          </defs>
+          <circle cx="110" cy="82" r="64" fill="currentColor" opacity=".07"/>
+          <rect x="34" y="32" width="108" height="60" rx="20" fill="currentColor" opacity=".11"/>
+          <rect x="50" y="48" width="60" height="8" rx="4" fill="currentColor" opacity=".33"/>
+          <rect x="50" y="64" width="38" height="8" rx="4" fill="currentColor" opacity=".2"/>
+          <path d="M60 92l-4 16 18-16z" fill="currentColor" opacity=".11"/>
+          <rect x="82" y="70" width="106" height="58" rx="20" fill="url(#empty-grad)"/>
+          <path d="M170 128l12 14 2-16z" fill="#0f8a80"/>
+          <rect x="98" y="86" width="62" height="8" rx="4" fill="#fff" opacity=".92"/>
+          <rect x="98" y="102" width="40" height="8" rx="4" fill="#fff" opacity=".6"/>
+          <path d="M186 38l3-8 3 8 8 3-8 3-3 8-3-8-8-3z" fill="currentColor" opacity=".32"/>
+          <circle cx="26" cy="112" r="4" fill="currentColor" opacity=".18"/>
+          <circle cx="196" cy="112" r="2.6" fill="currentColor" opacity=".25"/>
+        </svg>
+        <h3>گفتگویی انتخاب نشده</h3>
+        <p>یک گفتگو را از فهرست انتخاب کنید یا همین حالا گفتگوی تازه‌ای با دوستان و هم‌تیمی‌هایتان شروع کنید.</p>
+        <button type="button" id="btn-empty-new-chat" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          شروع گفتگوی جدید
+        </button>
+      </div>
+
+      <div id="chat-view" class="chat-view hidden">
+        <header class="chat-head">
+          <button type="button" id="btn-back" class="icon-btn back-btn" aria-label="بازگشت به فهرست گفتگوها" title="بازگشت">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+          <span id="chat-head-avatar" class="avatar avatar-md"></span>
+          <div class="chat-head-info">
+            <h2 id="chat-head-title"></h2>
+            <p id="chat-head-sub"></p>
+          </div>
+        </header>
+
+        <div class="chat-body" id="chat-body">
+          <div id="messages" class="messages" role="log" aria-live="polite" aria-label="پیام‌ها"></div>
+          <button type="button" id="btn-jump-new" class="jump-new hidden" aria-label="رفتن به جدیدترین پیام">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+            پیام جدید
+          </button>
+        </div>
+
+        <div class="composer-wrap">
+          <div id="typing-bar" class="typing-bar" aria-live="polite"></div>
+          <form id="composer" class="composer" autocomplete="off" novalidate>
+            <div id="edit-banner" class="edit-banner hidden">
+              <span class="edit-banner-text">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                در حال ویرایش پیام
+              </span>
+              <button type="button" id="btn-cancel-edit">لغو ویرایش</button>
+            </div>
+            <div class="composer-row">
+              <button type="button" id="btn-emoji" class="icon-btn" aria-label="انتخاب ایموجی" title="ایموجی">
+                <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.3 14.2s1.4 2.1 3.7 2.1 3.7-2.1 3.7-2.1"/><path d="M9 9.3h.01M15 9.3h.01" stroke-width="2.8"/></svg>
+              </button>
+              <textarea id="msg-input" rows="1" placeholder="پیام خود را بنویسید…" maxlength="4000" aria-label="متن پیام"></textarea>
+              <button type="submit" id="btn-send" class="icon-btn send-btn" aria-label="ارسال پیام" title="ارسال">
+                <svg class="flip-rtl" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5 11 13"/><path d="M21.5 2.5 15 21.5l-4-8.5-8.5-4Z"/></svg>
+              </button>
+            </div>
+            <div id="emoji-picker" class="emoji-picker hidden" role="dialog" aria-label="انتخاب ایموجی"></div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <div id="conn-banner" class="conn-banner hidden" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    اتصال به سرور برقرار نیست؛ در حال تلاش برای اتصال مجدد…
+  </div>
+  <div id="modal-root"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <noscript>
+    <div style="padding:24px;text-align:center;font-family:Tahoma,sans-serif">برای استفاده از مملی مسنجر، جاوااسکریپت مرورگر خود را فعال کنید.</div>
+  </noscript>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "مملی مسنجر — پیام‌رسان متن‌باز",
+  "short_name": "مملی مسنجر",
+  "description": "مملی مسنجر؛ پیام‌رسان متن‌باز، سبک و لحظه‌ای",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#edf2f3",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
