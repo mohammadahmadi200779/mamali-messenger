@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS users (
   display_name  TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   bio           TEXT NOT NULL DEFAULT '',
+  avatar        TEXT NOT NULL DEFAULT '',
+  security_questions TEXT NOT NULL DEFAULT '',
+  totp_secret   TEXT NOT NULL DEFAULT '',
+  two_factor_enabled INTEGER NOT NULL DEFAULT 0,
   created_at    INTEGER NOT NULL,
   last_seen_at  INTEGER
 );
@@ -24,18 +28,20 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 
 CREATE TABLE IF NOT EXISTS chats (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  type       TEXT NOT NULL CHECK (type IN ('direct', 'group')),
-  title      TEXT,
-  dm_key     TEXT UNIQUE,
-  created_by INTEGER NOT NULL REFERENCES users(id),
-  created_at INTEGER NOT NULL
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  type        TEXT NOT NULL CHECK (type IN ('direct', 'group', 'channel')),
+  title       TEXT,
+  description TEXT NOT NULL DEFAULT '',
+  dm_key      TEXT UNIQUE,
+  created_by  INTEGER NOT NULL REFERENCES users(id),
+  created_at  INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS chat_members (
   chat_id              INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
   user_id              INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   joined_at            INTEGER NOT NULL,
+  role                 TEXT NOT NULL DEFAULT 'member',
   last_read_message_id INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (chat_id, user_id)
 );
@@ -53,18 +59,87 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id, id);
 `;
 
-/** Opens (and if needed creates) the SQLite database. */
+/**
+ * Brings databases created by older versions up to the current schema:
+ * adds channel support, member roles, descriptions, avatars, 2FA and recovery questions.
+ */
+function migrate(db) {
+  const tableSql = (name) =>
+    db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name)?.sql || '';
+  const columns = (name) => db.prepare(`PRAGMA table_info(${name})`).all().map((c) => c.name);
+
+  const chatsSql = tableSql('chats');
+  const userCols = columns('users');
+  const memberCols = columns('chat_members');
+  const chatNeedsRebuild = !chatsSql.includes("'channel'");
+  const chatNeedsDescription = !chatsSql.includes('description');
+  const userAdds = [
+    ['avatar', "TEXT NOT NULL DEFAULT ''"],
+    ['security_questions', "TEXT NOT NULL DEFAULT ''"],
+    ['totp_secret', "TEXT NOT NULL DEFAULT ''"],
+    ['two_factor_enabled', 'INTEGER NOT NULL DEFAULT 0'],
+  ].filter(([name]) => !userCols.includes(name));
+  const memberNeedsRole = !memberCols.includes('role');
+
+  if (!chatNeedsRebuild && !chatNeedsDescription && !memberNeedsRole && !userAdds.length) return;
+
+  db.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    db.exec('BEGIN');
+    if (chatNeedsRebuild) {
+      db.exec(`
+        CREATE TABLE chats_new (
+          id          INTEGER PRIMARY KEY AUTOINCREMENT,
+          type        TEXT NOT NULL CHECK (type IN ('direct', 'group', 'channel')),
+          title       TEXT,
+          description TEXT NOT NULL DEFAULT '',
+          dm_key      TEXT UNIQUE,
+          created_by  INTEGER NOT NULL REFERENCES users(id),
+          created_at  INTEGER NOT NULL
+        );
+        INSERT INTO chats_new (id, type, title, description, dm_key, created_by, created_at)
+          SELECT id, type, title, '', dm_key, created_by, created_at FROM chats;
+        DROP TABLE chats;
+        ALTER TABLE chats_new RENAME TO chats;
+      `);
+    } else if (chatNeedsDescription) {
+      db.exec("ALTER TABLE chats ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+    }
+    if (memberNeedsRole) {
+      db.exec("ALTER TABLE chat_members ADD COLUMN role TEXT NOT NULL DEFAULT 'member'");
+      db.exec(`UPDATE chat_members SET role = 'owner'
+               WHERE user_id = (SELECT created_by FROM chats WHERE chats.id = chat_members.chat_id)
+                 AND (SELECT type FROM chats WHERE chats.id = chat_members.chat_id) IN ('group', 'channel')`);
+    }
+    for (const [name, def] of userAdds) {
+      db.exec(`ALTER TABLE users ADD COLUMN ${name} ${def}`);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* ignore rollback failures */
+    }
+    throw err;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+/** Opens (and if needed creates / migrates) the SQLite database. */
 export function openDatabase(dbPath) {
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
   const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA foreign_keys = ON;');
   if (dbPath !== ':memory:') {
     db.exec('PRAGMA journal_mode = WAL;');
     db.exec('PRAGMA synchronous = NORMAL;');
   }
   db.exec(SCHEMA);
+  migrate(db);
+  db.exec('PRAGMA foreign_keys = ON;');
   return db;
 }
 
@@ -90,6 +165,12 @@ export function createStore(db) {
     ),
     updateDisplayName: db.prepare('UPDATE users SET display_name = ? WHERE id = ?'),
     updateBio: db.prepare('UPDATE users SET bio = ? WHERE id = ?'),
+    updateAvatar: db.prepare('UPDATE users SET avatar = ? WHERE id = ?'),
+    updateSecurity: db.prepare('UPDATE users SET security_questions = ? WHERE id = ?'),
+    updatePassword: db.prepare('UPDATE users SET password_hash = ? WHERE id = ?'),
+    updateTotpSecret: db.prepare('UPDATE users SET totp_secret = ? WHERE id = ?'),
+    setTwoFactor: db.prepare('UPDATE users SET two_factor_enabled = ? WHERE id = ?'),
+    deleteSessionsForUser: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     setLastSeen: db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?'),
 
     // sessions
@@ -106,7 +187,19 @@ export function createStore(db) {
 
     // chats
     insertChat: db.prepare(
-      'INSERT INTO chats (type, title, dm_key, created_by, created_at) VALUES (?, ?, ?, ?, ?)'
+      'INSERT INTO chats (type, title, description, dm_key, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ),
+    listChannels: db.prepare(
+      `SELECT c.*,
+              (SELECT COUNT(*) FROM chat_members cm WHERE cm.chat_id = c.id) AS member_count,
+              EXISTS(SELECT 1 FROM chat_members cm2 WHERE cm2.chat_id = c.id AND cm2.user_id = ?) AS joined
+       FROM chats c
+       WHERE c.type = 'channel' AND c.title LIKE ? ESCAPE '!'
+       ORDER BY joined DESC, c.created_at DESC, c.id DESC
+       LIMIT ?`
+    ),
+    leaveChannel: db.prepare(
+      "DELETE FROM chat_members WHERE chat_id = ? AND user_id = ? AND role != 'owner'"
     ),
     chatById: db.prepare('SELECT * FROM chats WHERE id = ?'),
     chatByDmKey: db.prepare('SELECT * FROM chats WHERE dm_key = ?'),
@@ -114,12 +207,12 @@ export function createStore(db) {
       `SELECT c.* FROM chats c JOIN chat_members cm ON cm.chat_id = c.id WHERE cm.user_id = ?`
     ),
     insertMember: db.prepare(
-      'INSERT OR IGNORE INTO chat_members (chat_id, user_id, joined_at) VALUES (?, ?, ?)'
+      'INSERT OR IGNORE INTO chat_members (chat_id, user_id, joined_at, role) VALUES (?, ?, ?, ?)'
     ),
     memberRow: db.prepare('SELECT * FROM chat_members WHERE chat_id = ? AND user_id = ?'),
     memberIds: db.prepare('SELECT user_id FROM chat_members WHERE chat_id = ? ORDER BY joined_at, user_id'),
     members: db.prepare(
-      `SELECT u.*, cm.last_read_message_id
+      `SELECT u.*, cm.last_read_message_id, cm.role
        FROM chat_members cm JOIN users u ON u.id = cm.user_id
        WHERE cm.chat_id = ? ORDER BY cm.joined_at, u.id`
     ),
@@ -186,9 +279,27 @@ export function createStore(db) {
       const like = `%${escaped}%`;
       return s.searchUsers.all(excludeId, like, like, limit);
     },
-    updateUser(id, { displayName, bio }) {
+    updateUser(id, { displayName, bio, avatar }) {
       if (displayName !== undefined) s.updateDisplayName.run(displayName, id);
       if (bio !== undefined) s.updateBio.run(bio, id);
+      if (avatar !== undefined) s.updateAvatar.run(avatar, id);
+      return s.userById.get(id);
+    },
+    updateSecurityQuestions(id, json) {
+      s.updateSecurity.run(json, id);
+      return s.userById.get(id);
+    },
+    updatePassword(id, passwordHash) {
+      s.updatePassword.run(passwordHash, id);
+      s.deleteSessionsForUser.run(id);
+      return s.userById.get(id);
+    },
+    updateTotpSecret(id, secret) {
+      s.updateTotpSecret.run(secret, id);
+      return s.userById.get(id);
+    },
+    setTwoFactorEnabled(id, enabled) {
+      s.setTwoFactor.run(enabled ? 1 : 0, id);
       return s.userById.get(id);
     },
     setLastSeen(id, ts) {
@@ -219,8 +330,8 @@ export function createStore(db) {
     getChatsForUser(userId) {
       return s.chatsForUser.all(userId);
     },
-    addMember(chatId, userId, joinedAt) {
-      s.insertMember.run(chatId, userId, joinedAt);
+    addMember(chatId, userId, joinedAt, role = 'member') {
+      return s.insertMember.run(chatId, userId, joinedAt, role).changes > 0;
     },
     getMemberRow(chatId, userId) {
       return s.memberRow.get(chatId, userId);
@@ -241,19 +352,36 @@ export function createStore(db) {
       return tx(() => {
         const existing = s.chatByDmKey.get(dmKey);
         if (existing) return { chat: existing, created: false };
-        const info = s.insertChat.run('direct', null, dmKey, createdBy, createdAt);
+        const info = s.insertChat.run('direct', null, '', dmKey, createdBy, createdAt);
         const chatId = Number(info.lastInsertRowid);
-        for (const uid of memberIds) s.insertMember.run(chatId, uid, createdAt);
+        for (const uid of memberIds) s.insertMember.run(chatId, uid, createdAt, 'member');
         return { chat: s.chatById.get(chatId), created: true };
       });
     },
     createGroupChat({ title, createdBy, createdAt, memberIds }) {
       return tx(() => {
-        const info = s.insertChat.run('group', title, null, createdBy, createdAt);
+        const info = s.insertChat.run('group', title, '', null, createdBy, createdAt);
         const chatId = Number(info.lastInsertRowid);
-        for (const uid of memberIds) s.insertMember.run(chatId, uid, createdAt);
+        for (const uid of memberIds) {
+          s.insertMember.run(chatId, uid, createdAt, uid === createdBy ? 'owner' : 'member');
+        }
         return s.chatById.get(chatId);
       });
+    },
+    createChannel({ title, description, createdBy, createdAt }) {
+      return tx(() => {
+        const info = s.insertChat.run('channel', title, description, null, createdBy, createdAt);
+        const chatId = Number(info.lastInsertRowid);
+        s.insertMember.run(chatId, createdBy, createdAt, 'owner');
+        return s.chatById.get(chatId);
+      });
+    },
+    listChannels(viewerId, query = '', limit = 50) {
+      const escaped = String(query).replace(/[!%_]/g, (ch) => '!' + ch);
+      return s.listChannels.all(viewerId, `%${escaped}%`, limit);
+    },
+    leaveChannel(chatId, userId) {
+      return s.leaveChannel.run(chatId, userId).changes > 0;
     },
 
     // ---------- messages ----------

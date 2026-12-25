@@ -19,7 +19,8 @@ import {
   storedTheme,
   toast,
 } from './ui.js';
-import { openNewChatModal, openProfileModal } from './modals.js';
+import { openNewChatModal, openProfileModal, openResetModal, fillUserAvatar } from './modals.js';
+import { createCallManager } from './calls.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,6 +62,16 @@ const dom = {
   emojiPicker: $('emoji-picker'),
   btnSend: $('btn-send'),
   connBanner: $('conn-banner'),
+  field2fa: $('field-2fa'),
+  auth2faCode: $('auth-2fa-code'),
+  btnForgot: $('btn-forgot'),
+  chatHeadActions: $('chat-head-actions'),
+  channelBar: $('channel-bar'),
+  channelBarText: $('channel-bar-text'),
+  btnLeaveChannel: $('btn-leave-channel'),
+  composerWrap: $('composer-wrap'),
+  btnInstall: $('btn-install'),
+  callRoot: $('call-root'),
 };
 
 const state = {
@@ -88,6 +99,14 @@ const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
   Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
+const callManager = createCallManager({
+  root: dom.callRoot,
+  getMe: () => state.me,
+  getChat: (id) => state.chats.get(id),
+  isOnline: (id) => state.online.has(id),
+  sendWS: (payload) => sendWS(payload),
+});
+
 /* ================================ Auth view ================================ */
 const AUTH_COPY = {
   login: {
@@ -105,6 +124,7 @@ const AUTH_COPY = {
 };
 let authMode = 'login';
 let authBusy = false;
+let twoFactorPending = false;
 
 function hideAuthError() {
   dom.authError.classList.add('hidden');
@@ -133,13 +153,23 @@ function setAuthMode(mode) {
   dom.username.setAttribute('autocomplete', 'username');
   dom.password.setAttribute('autocomplete', copy.autocomplete);
   dom.authSubmit.textContent = copy.submit;
+  if (mode !== 'login' || !twoFactorPending) {
+    twoFactorPending = false;
+    dom.field2fa.classList.add('hidden');
+    dom.auth2faCode.value = '';
+  }
   hideAuthError();
+}
+
+function authSubmitLabel() {
+  if (twoFactorPending) return 'تأیید کد و ورود';
+  return AUTH_COPY[authMode].submit;
 }
 
 function setAuthBusy(busy) {
   authBusy = busy;
   dom.authSubmit.disabled = busy;
-  dom.authSubmit.textContent = busy ? 'لطفاً صبر کنید…' : AUTH_COPY[authMode].submit;
+  dom.authSubmit.textContent = busy ? 'لطفاً صبر کنید…' : authSubmitLabel();
 }
 
 async function onAuthSubmit(e) {
@@ -165,8 +195,24 @@ async function onAuthSubmit(e) {
   try {
     const payload =
       authMode === 'register' ? { username, displayName, password } : { username, password };
-    const data = await api(`/api/auth/${authMode}`, { method: 'POST', body: payload });
+    if (authMode === 'login' && (twoFactorPending || dom.auth2faCode.value.trim())) {
+      payload.code = dom.auth2faCode.value.trim();
+    }
+    let data;
+    try {
+      data = await api(`/api/auth/${authMode}`, { method: 'POST', body: payload });
+    } catch (err) {
+      if (err.code === 'two_factor_required' || err.code === 'invalid_two_factor') {
+        twoFactorPending = true;
+        dom.field2fa.classList.remove('hidden');
+        dom.auth2faCode.focus();
+      }
+      throw err;
+    }
     const wasRegister = authMode === 'register';
+    twoFactorPending = false;
+    dom.field2fa.classList.add('hidden');
+    dom.auth2faCode.value = '';
     dom.password.value = '';
     await enterApp(data.user);
     toast(
@@ -259,6 +305,10 @@ function resetClientState() {
   dom.editBanner.classList.add('hidden');
   dom.emojiPicker.classList.add('hidden');
   dom.btnJumpNew.classList.add('hidden');
+  callManager.endAll(false);
+  dom.channelBar.classList.add('hidden');
+  dom.chatHeadActions.replaceChildren();
+  dom.composerWrap.classList.remove('hidden');
   closeAllModals();
   dom.authForm.reset();
   document.title = BASE_TITLE;
@@ -310,7 +360,7 @@ async function enterApp(user) {
 
 function renderMe() {
   if (!state.me) return;
-  fillAvatar(dom.meAvatar, { name: state.me.displayName, seed: state.me.username, size: 'md' });
+  fillUserAvatar(dom.meAvatar, state.me, { size: 'md' });
   dom.meName.textContent = state.me.displayName;
   dom.meUsername.textContent = '@' + state.me.username;
 }
@@ -367,6 +417,7 @@ function connectSocket() {
   socket.onclose = (ev) => {
     if (state.ws !== socket) return;
     state.ws = null;
+    callManager.handleSocketClose();
     if (!state.me) return;
     if (ev.code === 4401) {
       handleSessionExpired();
@@ -453,6 +504,9 @@ function handleSocketEvent(data) {
     case 'chat:new':
       onChatNew(data.chat);
       break;
+    case 'chat:left':
+      onChatLeft(data.chatId);
+      break;
     case 'user:updated':
       onUserUpdated(data.user);
       break;
@@ -460,6 +514,7 @@ function handleSocketEvent(data) {
       toast(data.message || 'خطایی رخ داد.', 'error');
       break;
     default:
+      if (data.type.startsWith('call:')) callManager.handleEvent(data);
       break;
   }
 }
@@ -471,6 +526,7 @@ function chatOther(chat) {
 
 function chatTitle(chat) {
   if (chat.type === 'group') return chat.title || 'گروه بدون نام';
+  if (chat.type === 'channel') return chat.title || 'کانال بدون نام';
   const other = chatOther(chat);
   return other ? other.displayName : 'کاربر حذف‌شده';
 }
@@ -479,13 +535,23 @@ function chatAvatarSpec(chat) {
   if (chat.type === 'group') {
     return { name: chat.title || 'گروه', seed: `group-${chat.id}`, group: true, online: false };
   }
+  if (chat.type === 'channel') {
+    return { name: chat.title || 'کانال', seed: `channel-${chat.id}`, channel: true, online: false };
+  }
   const other = chatOther(chat) || { displayName: '؟', username: 'unknown', id: 0 };
   return {
     name: other.displayName,
     seed: other.username,
+    avatar: other.avatar || '',
     group: false,
     online: state.online.has(other.id),
   };
+}
+
+function canPostIn(chat) {
+  if (!chat) return false;
+  if (chat.type !== 'channel') return true;
+  return chat.viewerRole === 'owner' || chat.viewerRole === 'admin';
 }
 
 function memberName(chat, userId) {
@@ -514,11 +580,16 @@ function sortedChats() {
 function previewFor(chat) {
   if (typingUsers(chat.id).length) return { text: 'در حال نوشتن…', typing: true };
   const last = chat.lastMessage;
-  if (!last) return { text: 'هنوز پیامی فرستاده نشده؛ گفتگو را شروع کنید.', muted: true };
+  if (!last) {
+    return {
+      text: chat.type === 'channel' ? 'هنوز پیامی در کانال منتشر نشده است.' : 'هنوز پیامی فرستاده نشده؛ گفتگو را شروع کنید.',
+      muted: true,
+    };
+  }
   if (last.deletedAt) return { text: 'پیام حذف شد', muted: true };
   let prefix = null;
   if (last.senderId === state.me.id) prefix = 'شما';
-  else if (chat.type === 'group') prefix = memberName(chat, last.senderId);
+  else if (chat.type !== 'direct') prefix = memberName(chat, last.senderId);
   return { text: last.body.replace(/\s+/g, ' ').trim(), prefix };
 }
 
@@ -620,6 +691,7 @@ function updateModalPresence() {
     fillAvatar(avatar, {
       name: row.dataset.name || 'کاربر',
       seed: row.dataset.seed || 'x',
+      avatar: row.dataset.avatar || '',
       size: 'md',
       online: state.online.has(Number(row.dataset.userId)),
     });
@@ -668,6 +740,8 @@ function updateChatHeader() {
   if (!chat) return;
   fillAvatar(dom.chatHeadAvatar, { ...chatAvatarSpec(chat), size: 'md' });
   dom.chatHeadTitle.textContent = chatTitle(chat);
+  updateHeadActions(chat);
+  updateChannelUI(chat);
   const sub = dom.chatHeadSub;
   sub.replaceChildren();
 
@@ -678,12 +752,46 @@ function updateChatHeader() {
     } else {
       sub.append(other ? formatLastSeen(other.lastSeenAt) : 'آفلاین');
     }
+  } else if (chat.type === 'channel') {
+    sub.append(`${fmtNum(chat.members.length)} عضو${chat.description ? ' • ' + chat.description : ''}`);
   } else {
     const parts = [`${fmtNum(chat.members.length)} عضو`];
     const onlineCount = chat.members.filter((m) => state.online.has(m.id)).length;
     if (onlineCount > 0) parts.push(`${fmtNum(onlineCount)} نفر آنلاین`);
     sub.append(parts.join(' • '));
   }
+}
+
+function updateHeadActions(chat) {
+  dom.chatHeadActions.replaceChildren();
+  if (chat.type !== 'direct') return;
+  const mk = (icon, label, video) => {
+    const btn = el('button', {
+      type: 'button',
+      class: 'icon-btn call-action',
+      title: label,
+      'aria-label': label,
+      html: icon,
+    });
+    btn.addEventListener('click', () => callManager.start(chat, video));
+    return btn;
+  };
+  dom.chatHeadActions.append(mk(ICONS.phone, 'تماس صوتی', false), mk(ICONS.video, 'تماس تصویری', true));
+}
+
+function updateChannelUI(chat) {
+  const isChannel = chat?.type === 'channel';
+  dom.channelBar.classList.toggle('hidden', !isChannel);
+  if (!isChannel) {
+    dom.composerWrap.classList.remove('hidden');
+    return;
+  }
+  const canPost = canPostIn(chat);
+  dom.composerWrap.classList.toggle('hidden', !canPost);
+  dom.channelBarText.textContent = canPost
+    ? 'شما مدیر این کانال هستید؛ پیام‌های شما برای همهٔ اعضا منتشر می‌شود.'
+    : 'فقط مدیران کانال می‌توانند پیام ارسال کنند.';
+  dom.btnLeaveChannel.classList.toggle('hidden', chat.viewerRole === 'owner');
 }
 
 async function openChat(chatId) {
@@ -769,12 +877,17 @@ function renderMessages({ scroll } = {}) {
 
   if (state.hasMore.get(chatId)) frag.append(buildLoadMore());
   if (!list.length) {
+    const channel = chat.type === 'channel';
     frag.append(
       el(
         'div',
         { class: 'messages-empty' },
-        el('strong', {}, 'شروع یک گفتگوی تازه'),
-        'هنوز پیامی در این گفتگو نیست. اولین پیام را شما بفرستید! 🌱'
+        el('strong', {}, channel ? 'کانال هنوز پیامی ندارد' : 'شروع یک گفتگوی تازه'),
+        channel
+          ? canPostIn(chat)
+            ? 'اولین پیام کانال را شما منتشر کنید! 📣'
+            : 'به‌محض انتشار اولین پیام توسط مدیران، اینجا نمایش داده می‌شود.'
+          : 'هنوز پیامی در این گفتگو نیست. اولین پیام را شما بفرستید! 🌱'
       )
     );
   }
@@ -815,20 +928,15 @@ function buildMessageEl(msg, chat) {
     dataset: { messageId: String(msg.id) },
   });
 
-  if (!own && chat.type === 'group') {
-    const sender = chat.members.find((m) => m.id === msg.senderId);
+  if (!own && chat.type !== 'direct') {
+    const sender = chat.members.find((m) => m.id === msg.senderId) || { displayName: 'کاربر', username: 'unknown' };
     const avatar = el('span');
-    fillAvatar(avatar, {
-      name: sender ? sender.displayName : 'کاربر',
-      seed: sender ? sender.username : 'unknown',
-      size: 'sm',
-      className: 'msg-avatar',
-    });
+    fillUserAvatar(avatar, sender, { size: 'sm', className: 'msg-avatar' });
     row.append(avatar);
   }
 
   const bubble = el('div', { class: `bubble${deleted ? ' deleted' : ''}` });
-  if (!own && chat.type === 'group') {
+  if (!own && chat.type !== 'direct') {
     bubble.append(el('div', { class: 'msg-sender' }, memberName(chat, msg.senderId)));
   }
   bubble.append(el('div', { class: 'msg-text' }, deleted ? 'این پیام حذف شد' : msg.body));
@@ -836,7 +944,7 @@ function buildMessageEl(msg, chat) {
   const meta = el('div', { class: 'msg-meta' });
   if (msg.editedAt && !deleted) meta.append(el('span', { class: 'msg-edited' }, 'ویرایش‌شده'));
   meta.append(el('span', { class: 'msg-time' }, fmtTime.format(msg.createdAt)));
-  if (own && !deleted) meta.append(el('span', { class: 'ticks', html: ICONS.singleCheck }));
+  if (own && !deleted && chat.type !== 'channel') meta.append(el('span', { class: 'ticks', html: ICONS.singleCheck }));
   bubble.append(meta);
 
   if (own && !deleted) {
@@ -874,6 +982,7 @@ function buildMessageEl(msg, chat) {
 
 function updateTicks(chat) {
   if (!chat || state.activeChatId !== chat.id || !state.me) return;
+  if (chat.type === 'channel') return;
   const list = state.messages.get(chat.id) || [];
   const byId = new Map(list.map((m) => [m.id, m]));
   const others = chat.members.filter((m) => m.id !== state.me.id);
@@ -1054,6 +1163,7 @@ function onUserUpdated(user) {
           displayName: user.displayName,
           username: user.username,
           bio: user.bio,
+          avatar: user.avatar || '',
         };
       }
     }
@@ -1075,6 +1185,50 @@ function onChatNew(chat) {
   }
   renderChatList();
   updateTitle();
+  if (state.activeChatId === chat.id) updateChatHeader();
+}
+
+function onChatLeft(chatId) {
+  if (!state.me) return;
+  state.chats.delete(chatId);
+  state.messages.delete(chatId);
+  state.hasMore.delete(chatId);
+  state.deferred.delete(chatId);
+  state.typing.delete(chatId);
+  state.drafts.delete(chatId);
+  if (state.activeChatId === chatId) {
+    if (state.editing?.chatId === chatId) {
+      state.editing = null;
+      dom.editBanner.classList.add('hidden');
+    }
+    state.activeChatId = null;
+    dom.appView.classList.remove('chat-open');
+    dom.chatView.classList.add('hidden');
+    dom.emptyState.classList.remove('hidden');
+    dom.msgInput.value = '';
+  }
+  renderChatList();
+  updateTitle();
+}
+
+async function leaveActiveChannel() {
+  const chat = state.chats.get(state.activeChatId);
+  if (!chat || chat.type !== 'channel') return;
+  const ok = await confirmDialog({
+    title: 'ترک کانال',
+    message: `آیا می‌خواهید کانال «${chatTitle(chat)}» را ترک کنید؟ برای دنبال کردن دوبارهٔ کانال باید مجدداً عضو شوید.`,
+    confirmText: 'ترک کانال',
+    cancelText: 'انصراف',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await api(`/api/channels/${chat.id}/leave`, { method: 'POST' });
+    onChatLeft(chat.id);
+    toast('کانال را ترک کردید.', 'success');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
 }
 
 /* ================================ Typing ================================= */
@@ -1138,6 +1292,8 @@ function renderTypingBar() {
 function scheduleTyping() {
   const chatId = state.activeChatId;
   if (!chatId || !state.me || state.editing) return;
+  const chat = state.chats.get(chatId);
+  if (chat && (chat.type === 'channel' || !canPostIn(chat))) return;
   if (typingSentFor != null && typingSentFor !== chatId) stopTypingNow();
   if (!dom.msgInput.value.trim()) {
     stopTypingNow();
@@ -1393,6 +1549,37 @@ function bindStaticEvents() {
   dom.btnTheme.addEventListener('click', () => {
     applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
+  dom.btnForgot.addEventListener('click', () => {
+    openResetModal({
+      onDone: (username) => {
+        setAuthMode('login');
+        dom.username.value = username;
+        dom.password.value = '';
+        dom.password.focus();
+      },
+    });
+  });
+  dom.btnLeaveChannel.addEventListener('click', leaveActiveChannel);
+  dom.btnInstall.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try {
+      await installPrompt.userChoice;
+    } catch {
+      /* ignore */
+    }
+    installPrompt = null;
+    dom.btnInstall.classList.add('hidden');
+  });
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    dom.btnInstall.classList.remove('hidden');
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    dom.btnInstall.classList.add('hidden');
+  });
   dom.btnNewChat.addEventListener('click', openNewChat);
   dom.btnEmptyNewChat.addEventListener('click', openNewChat);
   dom.meBar.addEventListener('click', openMyProfile);
@@ -1421,6 +1608,7 @@ function bindStaticEvents() {
   document.addEventListener('visibilitychange', onVisibilityChange);
 }
 
+let installPrompt = null;
 let booted = false;
 async function boot() {
   if (booted) return;
@@ -1428,6 +1616,9 @@ async function boot() {
   applyTheme(storedTheme());
   bindStaticEvents();
   buildEmojiPicker();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
   try {
     const data = await api('/api/me');
     await enterApp(data.user);

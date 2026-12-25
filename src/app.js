@@ -14,6 +14,13 @@ import {
   parseCookies,
   sessionCookie,
 } from './auth.js';
+import {
+  generateSecret,
+  generateTotp,
+  verifyTotp,
+  otpauthUri,
+  toAsciiDigits,
+} from './totp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -24,12 +31,72 @@ export const LIMITS = {
   displayNameMax: 40,
   groupTitleMax: 60,
   groupMembersMax: 50,
+  channelDescriptionMax: 300,
+  securityAnswerMax: 80,
   pageSize: 50,
   pageSizeMax: 100,
 };
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const isInt = (v) => Number.isInteger(v) && v > 0 && v < 2 ** 31;
+
+/** Fixed set of recovery questions (at least two must be answered). */
+export const SECURITY_QUESTIONS = [
+  { id: 'birth_date', label: 'تاریخ تولد (مثلاً ۱۳۷۰/۰۵/۱۲)' },
+  { id: 'father_name', label: 'نام پدر' },
+  { id: 'birth_city', label: 'شهر تولد' },
+];
+
+/** Makes security answers forgiving: Persian digits, Arabic letters, spacing and case. */
+export function normalizeAnswer(value) {
+  return toAsciiDigits(typeof value === 'string' ? value : '')
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[\u200c\u200f\u200e]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/** Returns a clean { questionId: normalizedAnswer } map, or an error string. */
+function cleanSecurityAnswers(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'پاسخ‌های سوالات امنیتی معتبر نیست.' };
+  const out = {};
+  for (const q of SECURITY_QUESTIONS) {
+    const raw = input[q.id];
+    if (raw === undefined || raw === null || raw === '') continue;
+    if (typeof raw !== 'string') return { error: 'پاسخ‌های سوالات امنیتی معتبر نیست.' };
+    const normalized = normalizeAnswer(raw);
+    if (!normalized) continue;
+    if (normalized.length > LIMITS.securityAnswerMax) {
+      return { error: 'پاسخ سوال امنیتی بیش از حد طولانی است.' };
+    }
+    out[q.id] = normalized;
+  }
+  if (Object.keys(out).length < 2) {
+    return { error: 'لطفاً برای بازیابی رمز عبور حداقل دو سؤال امنیتی را پاسخ دهید.' };
+  }
+  return { answers: out };
+}
+
+function parseSecurityQuestions(json) {
+  try {
+    const arr = JSON.parse(json || '[]');
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((q) => q && SECURITY_QUESTIONS.some((x) => x.id === q.id) && typeof q.hash === 'string');
+  } catch {
+    return [];
+  }
+}
+
+/** Detects image type from magic bytes (never trusts the client content-type). */
+function detectImageMime(buf) {
+  if (!Buffer.isBuffer(buf) || !buf.length) return null;
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  return null;
+}
 
 function fail(res, status, code, message) {
   return res.status(status).json({ error: { code, message } });
@@ -106,6 +173,8 @@ export function createApp({
       username: row.username,
       displayName: row.display_name,
       bio: row.bio || '',
+      avatar: row.avatar || '',
+      twoFactorEnabled: Boolean(row.two_factor_enabled),
       createdAt: row.created_at,
       lastSeenAt: row.last_seen_at ?? null,
       online: isOnline(row.id),
@@ -128,6 +197,7 @@ export function createApp({
     const memberRows = store.getMembers(chatRow.id);
     const members = memberRows.map((m) => ({
       ...publicUser(m),
+      role: m.role || 'member',
       lastReadMessageId: m.last_read_message_id,
     }));
     const last = store.getLastMessage(chatRow.id);
@@ -136,9 +206,11 @@ export function createApp({
       id: chatRow.id,
       type: chatRow.type,
       title: chatRow.title ?? null,
+      description: chatRow.description || '',
       createdBy: chatRow.created_by,
       createdAt: chatRow.created_at,
       members,
+      viewerRole: viewer ? viewer.role || 'member' : null,
       lastMessage: last ? messageDTO(last) : null,
       unread: viewer ? store.countUnread(chatRow.id, viewerId, viewer.last_read_message_id) : 0,
     };
@@ -220,7 +292,7 @@ export function createApp({
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
@@ -279,6 +351,13 @@ export function createApp({
       return fail(res, 409, 'username_taken', 'این نام کاربری قبلاً ثبت شده است؛ نام دیگری انتخاب کنید.');
     }
 
+    let security = null;
+    if (body.security !== undefined) {
+      const cleaned = cleanSecurityAnswers(body.security);
+      if (cleaned.error) return fail(res, 400, 'bad_security', cleaned.error);
+      security = cleaned.answers;
+    }
+
     const passwordHash = await hashPassword(password);
     let user;
     try {
@@ -288,6 +367,13 @@ export function createApp({
         return fail(res, 409, 'username_taken', 'این نام کاربری قبلاً ثبت شده است؛ نام دیگری انتخاب کنید.');
       }
       throw err;
+    }
+    if (security) {
+      const stored = [];
+      for (const [id, answer] of Object.entries(security)) {
+        stored.push({ id, hash: await hashPassword(answer) });
+      }
+      user = store.updateSecurityQuestions(user.id, JSON.stringify(stored));
     }
 
     const { token } = createSessionFor(user.id);
@@ -311,6 +397,21 @@ export function createApp({
     const ok = await verifyPassword(password, user.password_hash);
     if (!ok) return fail(res, 401, 'invalid_credentials', 'نام کاربری یا رمز عبور اشتباه است.');
 
+    if (user.two_factor_enabled) {
+      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      if (!code) {
+        return fail(
+          res,
+          401,
+          'two_factor_required',
+          'این حساب ورود دو مرحله‌ای دارد؛ کد ۶ رقمی برنامهٔ احراز هویت را وارد کنید.'
+        );
+      }
+      if (!verifyTotp(user.totp_secret, code)) {
+        return fail(res, 401, 'invalid_two_factor', 'کد ورود دو مرحله‌ای نادرست است.');
+      }
+    }
+
     const { token } = createSessionFor(user.id);
     setSessionCookie(res, token);
     res.json({ user: publicUser(user) });
@@ -328,12 +429,69 @@ export function createApp({
     res.json({ ok: true });
   });
 
+  // ---------- Password recovery via security questions ----------
+  app.post('/api/auth/reset/questions', authLimiter, (req, res) => {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+    const user = username ? store.getUserByUsername(username) : null;
+    const stored = user ? parseSecurityQuestions(user.security_questions) : [];
+    if (!stored.length) {
+      return fail(
+        res,
+        400,
+        'no_recovery',
+        'برای این نام کاربری سؤال امنیتی ثبت نشده است؛ امکان بازیابی رمز وجود ندارد.'
+      );
+    }
+    res.json({
+      questions: stored.map((q) => ({
+        id: q.id,
+        label: SECURITY_QUESTIONS.find((x) => x.id === q.id).label,
+      })),
+    });
+  });
+
+  app.post('/api/auth/reset', authLimiter, async (req, res) => {
+    const body = req.body ?? {};
+    const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      return fail(res, 400, 'bad_password', 'رمز عبور باید بین ۶ تا ۱۲۸ کاراکتر باشد.');
+    }
+    const user = username ? store.getUserByUsername(username) : null;
+    const stored = user ? parseSecurityQuestions(user.security_questions) : [];
+    if (!stored.length) {
+      return fail(res, 400, 'no_recovery', 'برای این نام کاربری امکان بازیابی رمز تنظیم نشده است.');
+    }
+    const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+    for (const q of stored) {
+      const answer = normalizeAnswer(answers[q.id]);
+      const okAnswer = answer ? await verifyPassword(answer, q.hash) : false;
+      if (!okAnswer) {
+        return fail(res, 401, 'bad_answers', 'پاسخ سؤال‌های امنیتی درست نیست.');
+      }
+    }
+    const passwordHash = await hashPassword(newPassword);
+    store.updatePassword(user.id, passwordHash);
+    for (const set of connections.values()) {
+      for (const ws of set) {
+        if (ws.userId === user.id) {
+          try {
+            ws.close(4401, 'password reset');
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    }
+    res.json({ ok: true });
+  });
+
   // ---------- Profile ----------
   app.get('/api/me', requireAuth, (req, res) => {
     res.json({ user: publicUser(req.auth.user) });
   });
 
-  app.patch('/api/me', requireAuth, (req, res) => {
+  app.patch('/api/me', requireAuth, async (req, res) => {
     const body = req.body ?? {};
     const patch = {};
     if (body.displayName !== undefined) {
@@ -351,10 +509,94 @@ export function createApp({
       }
       patch.bio = bio;
     }
-    if (!Object.keys(patch).length) {
+    let securityAnswers = null;
+    if (body.security !== undefined) {
+      const cleaned = cleanSecurityAnswers(body.security);
+      if (cleaned.error) return fail(res, 400, 'bad_security', cleaned.error);
+      securityAnswers = cleaned.answers;
+    }
+    if (!Object.keys(patch).length && !securityAnswers) {
       return fail(res, 400, 'no_changes', 'هیچ تغییری برای ذخیره ارسال نشده است.');
     }
-    const user = store.updateUser(req.auth.user.id, patch);
+    let user = store.updateUser(req.auth.user.id, patch);
+    if (securityAnswers) {
+      const stored = [];
+      for (const [id, answer] of Object.entries(securityAnswers)) {
+        stored.push({ id, hash: await hashPassword(answer) });
+      }
+      user = store.updateSecurityQuestions(user.id, JSON.stringify(stored));
+    }
+    const dto = publicUser(user);
+    broadcastAll({ type: 'user:updated', user: dto });
+    res.json({ user: dto });
+  });
+
+  // ---------- Profile photo ----------
+  app.post(
+    '/api/me/avatar',
+    express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '512kb' }),
+    requireAuth,
+    (req, res) => {
+      const mime = detectImageMime(req.body);
+      if (!mime) {
+        return fail(res, 400, 'bad_image', 'فقط تصویر JPEG، PNG یا WebP (حداکثر ۵۱۲ کیلوبایت) پذیرفته می‌شود.');
+      }
+      const dataUrl = `data:${mime};base64,${req.body.toString('base64')}`;
+      const user = store.updateUser(req.auth.user.id, { avatar: dataUrl });
+      const dto = publicUser(user);
+      broadcastAll({ type: 'user:updated', user: dto });
+      res.json({ user: dto });
+    }
+  );
+
+  app.delete('/api/me/avatar', requireAuth, (req, res) => {
+    const user = store.updateUser(req.auth.user.id, { avatar: '' });
+    const dto = publicUser(user);
+    broadcastAll({ type: 'user:updated', user: dto });
+    res.json({ user: dto });
+  });
+
+  // ---------- Two-step verification (TOTP) ----------
+  app.post('/api/me/2fa/setup', requireAuth, (req, res) => {
+    const me = req.auth.user;
+    if (me.two_factor_enabled) {
+      return fail(res, 400, 'already_enabled', 'ورود دو مرحله‌ای از قبل فعال است.');
+    }
+    const secret = generateSecret();
+    store.updateTotpSecret(me.id, secret);
+    res.json({
+      secret,
+      otpauth: otpauthUri({ secret, username: me.username }),
+      digits: 6,
+      period: 30,
+    });
+  });
+
+  app.post('/api/me/2fa/enable', requireAuth, (req, res) => {
+    const me = req.auth.user;
+    const row = store.getUserById(me.id);
+    if (!row.totp_secret) {
+      return fail(res, 400, 'no_secret', 'ابتدا مرحلهٔ راه‌اندازی ورود دو مرحله‌ای را انجام دهید.');
+    }
+    if (!verifyTotp(row.totp_secret, req.body?.code)) {
+      return fail(res, 400, 'bad_code', 'کد ۶ رقمی نادرست است؛ دوباره امتحان کنید.');
+    }
+    const user = store.setTwoFactorEnabled(me.id, true);
+    const dto = publicUser(user);
+    broadcastAll({ type: 'user:updated', user: dto });
+    res.json({ user: dto });
+  });
+
+  app.post('/api/me/2fa/disable', requireAuth, (req, res) => {
+    const row = store.getUserById(req.auth.user.id);
+    if (!row.two_factor_enabled) {
+      return fail(res, 400, 'not_enabled', 'ورود دو مرحله‌ای فعال نیست.');
+    }
+    if (!verifyTotp(row.totp_secret, req.body?.code)) {
+      return fail(res, 400, 'bad_code', 'کد ۶ رقمی نادرست است؛ دوباره امتحان کنید.');
+    }
+    store.setTwoFactorEnabled(row.id, false);
+    const user = store.updateTotpSecret(row.id, '');
     const dto = publicUser(user);
     broadcastAll({ type: 'user:updated', user: dto });
     res.json({ user: dto });
@@ -445,6 +687,66 @@ export function createApp({
     res.status(201).json({ chat: buildChat(chatRow, me.id) });
   });
 
+  // ---------- Channels ----------
+  app.get('/api/channels', requireAuth, (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
+    const rows = store.listChannels(req.auth.user.id, q, 50);
+    res.json({
+      channels: rows.map((r) => ({
+        id: r.id,
+        title: r.title || '',
+        description: r.description || '',
+        memberCount: r.member_count,
+        joined: Boolean(r.joined),
+        createdAt: r.created_at,
+      })),
+    });
+  });
+
+  app.post('/api/chats/channel', requireAuth, (req, res) => {
+    const me = req.auth.user;
+    const body = req.body ?? {};
+    const title = typeof body.title === 'string' ? body.title.trim().replace(/\s+/g, ' ') : '';
+    const description = typeof body.description === 'string' ? body.description.trim().slice(0, LIMITS.channelDescriptionMax) : '';
+    if (title.length < 1 || title.length > LIMITS.groupTitleMax) {
+      return fail(res, 400, 'bad_title', 'نام کانال باید بین ۱ تا ۶۰ کاراکتر باشد.');
+    }
+    const chatRow = store.createChannel({ title, description, createdBy: me.id, createdAt: now() });
+    const dto = buildChat(chatRow, me.id);
+    sendToUser(me.id, { type: 'chat:new', chat: dto });
+    res.status(201).json({ chat: dto });
+  });
+
+  app.post('/api/channels/:id/join', requireAuth, (req, res) => {
+    const me = req.auth.user;
+    const chatId = Number(req.params.id);
+    if (!isInt(chatId)) return fail(res, 400, 'bad_channel', 'شناسه کانال معتبر نیست.');
+    const chatRow = store.getChat(chatId);
+    if (!chatRow || chatRow.type !== 'channel') {
+      return fail(res, 404, 'channel_not_found', 'کانال مورد نظر پیدا نشد.');
+    }
+    store.addMember(chatId, me.id, now(), 'member');
+    const dto = buildChat(chatRow, me.id);
+    sendToUser(me.id, { type: 'chat:new', chat: dto });
+    res.json({ chat: dto });
+  });
+
+  app.post('/api/channels/:id/leave', requireAuth, (req, res) => {
+    const me = req.auth.user;
+    const chatId = Number(req.params.id);
+    if (!isInt(chatId)) return fail(res, 400, 'bad_channel', 'شناسه کانال معتبر نیست.');
+    const chatRow = store.getChat(chatId);
+    if (!chatRow || chatRow.type !== 'channel') {
+      return fail(res, 404, 'channel_not_found', 'کانال مورد نظر پیدا نشد.');
+    }
+    if (chatRow.created_by === me.id) {
+      return fail(res, 400, 'owner_cannot_leave', 'مالک کانال نمی‌تواند کانال را ترک کند.');
+    }
+    const left = store.leaveChannel(chatId, me.id);
+    if (left) sendToUser(me.id, { type: 'chat:left', chatId });
+    res.json({ ok: true });
+  });
+
   app.get('/api/chats/:id/messages', requireAuth, (req, res) => {
     const me = req.auth.user;
     const chatId = Number(req.params.id);
@@ -512,6 +814,13 @@ export function createApp({
     if (!isInt(chatId)) return wsError(ws, 'bad_chat', 'شناسه گفتگو معتبر نیست.');
     if (!store.isMember(chatId, user.id)) {
       return wsError(ws, 'forbidden', 'شما عضو این گفتگو نیستید.');
+    }
+    const chat = store.getChat(chatId);
+    if (chat?.type === 'channel') {
+      const member = store.getMemberRow(chatId, user.id);
+      if (!member || (member.role !== 'owner' && member.role !== 'admin')) {
+        return wsError(ws, 'forbidden', 'فقط مدیران کانال می‌توانند پیام ارسال کنند.');
+      }
     }
     if (!allowMessageSend(user.id)) {
       return wsError(ws, 'rate_limited', 'پیام‌ها را کمی آهسته‌تر بفرستید.');
@@ -582,6 +891,7 @@ export function createApp({
   function onTyping(ws, user, data) {
     const chatId = Number(data.chatId);
     if (!isInt(chatId) || !store.isMember(chatId, user.id)) return;
+    if (store.getChat(chatId)?.type === 'channel') return;
     const payload = { type: 'typing', chatId, userId: user.id, isTyping: Boolean(data.isTyping) };
     for (const uid of store.getMemberIds(chatId)) {
       if (uid !== user.id) sendToUser(uid, payload);
@@ -597,8 +907,144 @@ export function createApp({
     const target = Math.min(Math.floor(raw), maxId);
     if (target <= 0) return;
     if (store.updateLastRead(chatId, user.id, target)) {
-      sendToChat(chatId, { type: 'read', chatId, userId: user.id, messageId: target });
+      if (store.getChat(chatId)?.type !== 'channel') {
+        sendToChat(chatId, { type: 'read', chatId, userId: user.id, messageId: target });
+      }
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Voice / video calls (WebRTC signalling; media flows peer-to-peer)
+  // ---------------------------------------------------------------------------
+  /** @type {Map<string, any>} callId -> { callId, chatId, callerId, calleeId, video, state, timer } */
+  const calls = new Map();
+  const CALL_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+  const CALL_RING_TIMEOUT = 45_000;
+
+  function callForUser(userId) {
+    for (const call of calls.values()) {
+      if (call.callerId === userId || call.calleeId === userId) return call;
+    }
+    return null;
+  }
+
+  function dropCall(call) {
+    if (!call) return;
+    if (call.timer) clearTimeout(call.timer);
+    calls.delete(call.callId);
+  }
+
+  function endCallsForUser(userId, reason = 'disconnected') {
+    for (const call of [...calls.values()]) {
+      if (call.callerId !== userId && call.calleeId !== userId) continue;
+      dropCall(call);
+      const other = call.callerId === userId ? call.calleeId : call.callerId;
+      sendToUser(other, { type: 'call:ended', callId: call.callId, reason });
+    }
+  }
+
+  function onCallInvite(ws, user, data) {
+    const callId = typeof data.callId === 'string' ? data.callId : '';
+    if (!CALL_ID_RE.test(callId)) return wsError(ws, 'bad_call', 'شناسه تماس معتبر نیست.');
+    if (calls.has(callId)) return send(ws, { type: 'call:error', callId, code: 'duplicate', message: 'این تماس تکراری است.' });
+    const chatId = Number(data.chatId);
+    const chat = isInt(chatId) ? store.getChat(chatId) : null;
+    if (!chat || chat.type !== 'direct' || !store.isMember(chatId, user.id)) {
+      return wsError(ws, 'bad_call', 'تماس فقط در گفتگوی دونفره امکان‌پذیر است.');
+    }
+    const calleeId = store.getMemberIds(chatId).find((id) => id !== user.id);
+    if (!calleeId) return wsError(ws, 'bad_call', 'کاربر مقابل پیدا نشد.');
+    if (callForUser(user.id)) {
+      return send(ws, { type: 'call:error', callId, code: 'busy_self', message: 'شما هم‌اکنون در یک تماس دیگر هستید.' });
+    }
+    if (callForUser(calleeId)) return send(ws, { type: 'call:busy', callId });
+    if (!isOnline(calleeId)) {
+      return send(ws, {
+        type: 'call:error',
+        callId,
+        code: 'offline',
+        message: 'کاربر آفلاین است و در حال حاضر نمی‌توان تماس گرفت.',
+      });
+    }
+    const call = {
+      callId,
+      chatId,
+      callerId: user.id,
+      calleeId,
+      video: Boolean(data.video),
+      state: 'ringing',
+      createdAt: now(),
+      timer: null,
+    };
+    calls.set(callId, call);
+    call.timer = setTimeout(() => {
+      if (calls.get(callId) !== call) return;
+      dropCall(call);
+      sendToUser(call.callerId, { type: 'call:error', callId, code: 'no_answer', message: 'پاسخی داده نشد.' });
+      sendToUser(call.calleeId, { type: 'call:ended', callId, reason: 'missed' });
+    }, CALL_RING_TIMEOUT);
+    call.timer.unref?.();
+    send(ws, { type: 'call:ringing', callId });
+    sendToUser(calleeId, {
+      type: 'call:incoming',
+      callId,
+      chatId,
+      video: call.video,
+      from: publicUser(user),
+    });
+  }
+
+  function onCallAccept(ws, user, data) {
+    const call = calls.get(data.callId);
+    if (!call || call.calleeId !== user.id || call.state !== 'ringing') return;
+    call.state = 'active';
+    call.acceptedAt = now();
+    if (call.timer) clearTimeout(call.timer);
+    call.timer = null;
+    sendToUser(call.callerId, { type: 'call:accepted', callId: call.callId, userId: user.id });
+    sendToUser(call.calleeId, { type: 'call:stop-ringing', callId: call.callId });
+  }
+
+  function onCallDecline(ws, user, data) {
+    const call = calls.get(data.callId);
+    if (!call || call.calleeId !== user.id || call.state !== 'ringing') return;
+    dropCall(call);
+    sendToUser(call.callerId, { type: 'call:declined', callId: call.callId });
+    sendToUser(call.calleeId, { type: 'call:stop-ringing', callId: call.callId });
+  }
+
+  function onCallSignal(ws, user, data) {
+    const call = calls.get(data.callId);
+    if (!call) return;
+    if (call.callerId !== user.id && call.calleeId !== user.id) return;
+    if (call.state !== 'active') return;
+    const sig = data.signal;
+    if (!sig || typeof sig !== 'object') return;
+    let clean = null;
+    if ((sig.kind === 'offer' || sig.kind === 'answer') && typeof sig.sdp === 'string' && sig.sdp.length <= 12000) {
+      clean = { kind: sig.kind, sdp: sig.sdp };
+    } else if (sig.kind === 'candidate' && sig.candidate && typeof sig.candidate === 'object') {
+      const candidate = {
+        candidate: typeof sig.candidate.candidate === 'string' ? sig.candidate.candidate.slice(0, 1000) : '',
+        sdpMid: typeof sig.candidate.sdpMid === 'string' ? sig.candidate.sdpMid.slice(0, 40) : null,
+        sdpMLineIndex: Number.isInteger(sig.candidate.sdpMLineIndex) ? sig.candidate.sdpMLineIndex : null,
+        usernameFragment: typeof sig.candidate.usernameFragment === 'string' ? sig.candidate.usernameFragment.slice(0, 80) : null,
+      };
+      clean = { kind: 'candidate', candidate };
+    }
+    if (!clean) return;
+    const target = call.callerId === user.id ? call.calleeId : call.callerId;
+    sendToUser(target, { type: 'call:signal', callId: call.callId, from: user.id, signal: clean });
+  }
+
+  function onCallEnd(ws, user, data) {
+    const call = calls.get(data.callId);
+    if (!call) return;
+    if (call.callerId !== user.id && call.calleeId !== user.id) return;
+    dropCall(call);
+    const reason = typeof data.reason === 'string' ? data.reason.slice(0, 30) : 'ended';
+    sendToUser(call.callerId, { type: 'call:ended', callId: call.callId, reason, by: user.id });
+    sendToUser(call.calleeId, { type: 'call:ended', callId: call.callId, reason, by: user.id });
   }
 
   function handleClientMessage(ws, user, raw) {
@@ -631,6 +1077,21 @@ export function createApp({
         break;
       case 'read':
         onRead(ws, user, data);
+        break;
+      case 'call:invite':
+        onCallInvite(ws, user, data);
+        break;
+      case 'call:accept':
+        onCallAccept(ws, user, data);
+        break;
+      case 'call:decline':
+        onCallDecline(ws, user, data);
+        break;
+      case 'call:signal':
+        onCallSignal(ws, user, data);
+        break;
+      case 'call:end':
+        onCallEnd(ws, user, data);
         break;
       default:
         break;
@@ -726,6 +1187,7 @@ export function createApp({
         } catch {
           /* database may already be closed during shutdown */
         }
+        endCallsForUser(user.id, 'disconnected');
         broadcastAll({ type: 'presence', userId: user.id, online: false, lastSeenAt: ts });
       }
     });

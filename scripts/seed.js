@@ -59,6 +59,17 @@ for (const p of people) {
   store.setLastSeen(user.id, now - p.activity);
 }
 
+// All demo accounts share the same recovery answers (shown in README for testing):
+// تاریخ تولد: 1370/01/01 — نام پدر: احمد — شهر تولد: تهران
+const demoAnswers = { birth_date: '1370/01/01', father_name: 'احمد', birth_city: 'تهران' };
+const storedAnswers = [];
+for (const [id, answer] of Object.entries(demoAnswers)) {
+  storedAnswers.push({ id, hash: await hashPassword(answer) });
+}
+for (const p of people) {
+  store.updateSecurityQuestions(ids[p.username], JSON.stringify(storedAnswers));
+}
+
 const setLastRead = db.prepare(
   'UPDATE chat_members SET last_read_message_id = ? WHERE chat_id = ? AND user_id = ?'
 );

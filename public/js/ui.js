@@ -34,6 +34,15 @@ export const ICONS = {
   logout: ic('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>', 16, 2),
   plus: ic('<path d="M12 5v14M5 12h14"/>', 17, 2.4),
   shield: ic('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>', 16, 2),
+  phone: ic('<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/>', 18, 2),
+  phoneOff: ic('<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.4 19.4 0 0 1-3.33-2.67M5.1 9.9a16 16 0 0 1-.83-1.35A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91"/><path d="m2 2 20 20"/>', 20, 2.1),
+  video: ic('<path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2.5"/>', 18, 2),
+  videoOff: ic('<path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l1.79-1.2a1 1 0 0 1 1.58.83V13M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1.34M22 8l-6 4 6 4V8Z"/><path d="m2 2 20 20"/>', 20, 2.1),
+  mic: ic('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>', 20, 2.1),
+  micOff: ic('<path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23M12 19v3"/><path d="m2 2 20 20"/>', 20, 2.1),
+  megaphone: ic('<path d="m3 11 18-5v12L3 14v-3Z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>', 16, 2),
+  camera: ic('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/>', 18, 2),
+  key: ic('<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 8.8-8.8M17 6l3 3M14 9l2 2"/>', 16, 2),
 };
 
 /* ------------------------------- DOM builder ------------------------------ */
@@ -89,18 +98,34 @@ export function initials(name) {
   return parts.map((p) => Array.from(p)[0]).join('');
 }
 
-/** Fill an element with a colored initials (or group icon) avatar. */
-export function fillAvatar(node, { name, seed, size = 'md', online = false, group = false, className = '' }) {
+/**
+ * Fill an element with an avatar: uploaded photo, colored initials, group icon or
+ * channel (megaphone) icon.
+ */
+export function fillAvatar(
+  node,
+  { name, seed, size = 'md', online = false, group = false, channel = false, avatar = '', className = '' }
+) {
   const px = AVATAR_PX[size] || 44;
   const colors = PALETTES[hashStr(String(seed || name || '?')) % PALETTES.length];
-  node.className = `avatar avatar-${size}${group ? ' avatar-group' : ''}${className ? ' ' + className : ''}`;
-  node.style.background = `linear-gradient(135deg, ${colors[0]}, ${colors[1]})`;
-  node.replaceChildren(
-    group
-      ? el('span', { class: 'av-text', html: ic(USERS_PATH, Math.round(px * 0.44), 2) })
-      : el('span', { class: 'av-text' }, initials(name))
-  );
-  if (online && !group) node.append(el('span', { class: 'online-dot', 'aria-label': 'آنلاین' }));
+  const kind = channel ? ' avatar-channel' : group ? ' avatar-group' : '';
+  const base = `avatar avatar-${size}${kind}${className ? ' ' + className : ''}`;
+  if (avatar && !channel) {
+    node.className = base + ' avatar-photo';
+    node.style.background = '';
+    const img = el('img', { class: 'av-img', src: avatar, alt: '', loading: 'lazy', draggable: 'false' });
+    node.replaceChildren(img);
+  } else {
+    node.className = base;
+    node.style.background = `linear-gradient(135deg, ${colors[0]}, ${colors[1]})`;
+    const path = channel ? '<path d="m3 11 18-5v12L3 14v-3Z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>' : USERS_PATH;
+    node.replaceChildren(
+      channel || group
+        ? el('span', { class: 'av-text', html: ic(path, Math.round(px * 0.44), 2) })
+        : el('span', { class: 'av-text' }, initials(name))
+    );
+  }
+  if (online && !group && !channel) node.append(el('span', { class: 'online-dot', 'aria-label': 'آنلاین' }));
 }
 
 /* ------------------------------- Formatting ------------------------------- */

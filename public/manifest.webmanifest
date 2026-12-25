@@ -1,20 +1,24 @@
 {
+  "id": "/",
   "name": "مملی مسنجر — پیام‌رسان متن‌باز",
   "short_name": "مملی مسنجر",
-  "description": "مملی مسنجر؛ پیام‌رسان متن‌باز، سبک و لحظه‌ای",
+  "description": "مملی مسنجر؛ پیام‌رسان متن‌باز، سبک و لحظه‌ای با گفتگوی دونفره، گروه، کانال، تماس صوتی و تصویری",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#edf2f3",
   "theme_color": "#0f766e",
+  "categories": ["social", "communication"],
   "icons": [
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "گفتگوی جدید", "short_name": "گفتگوی جدید", "url": "/?new=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }
